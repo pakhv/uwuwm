@@ -186,6 +186,7 @@ VOID handle_win_events(HWINEVENTHOOK hook, DWORD event, HWND hwnd, LONG o_id,
   // TODO: if there are noticeable perf issues when highlighting
   // then add dedicated function
   if (event == EVENT_SYSTEM_FOREGROUND) {
+    // select workspace if changed, hm?
   }
 
   calculate_and_position_active_workspace(g_wm_params);

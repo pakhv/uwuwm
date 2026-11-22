@@ -1,8 +1,6 @@
 # uwuwm
 
 # TODO
-  - ignore a window
-  - zoom in (maximize)/restore
   - multiple monitors setup
   - reload
   - fix logging
@@ -11,3 +9,4 @@
   - (?) hide cursor on any wm command and recover on mouse move
     - (?) custom active tracking
     - maybe give up on active tacking
+  - (?) zoom in (maximize)/restore

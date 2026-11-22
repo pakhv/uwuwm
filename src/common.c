@@ -17,6 +17,7 @@ void restore_active_tracking(WmParams *wm_params);
 BOOL is_window_ignored(StrVector *ignored_windows, char *p_name);
 
 BOOL get_window_idx(Workspace *workspace, HWND hwnd, size_t *idx);
+BOOL get_window(Workspace *workspace, HWND hwnd, Window **window);
 Workspace *get_workspace(WmParams *wm_params, size_t num);
 BOOL active_window_belongs_to_active_workspace(WmParams *wm_params, HWND *hwnd);
 void highlight_window(HWND hwnd, BOOL is_active);
@@ -238,13 +239,12 @@ void toggle_window_pause(WmParams *wm_params) {
 
   Workspace *active_workspace = get_active_workspace(wm_params);
 
-  size_t idx;
-  if (!get_window_idx(active_workspace, hwnd, &idx)) {
+  Window *window;
+  if (!get_window(active_workspace, hwnd, &window)) {
     return;
   }
 
-  active_workspace->windows->data[idx]->events_paused =
-      !active_workspace->windows->data[idx]->events_paused;
+  window->events_paused = !window->events_paused;
 
   calculate_and_position_active_workspace(wm_params);
 }
@@ -257,13 +257,12 @@ void minimize_restore(WmParams *wm_params) {
 
   Workspace *active_workspace = get_active_workspace(wm_params);
 
-  size_t idx;
-  if (!get_window_idx(active_workspace, hwnd, &idx)) {
+  Window *window;
+  if (!get_window(active_workspace, hwnd, &window)) {
     return;
   }
 
-  int command = active_workspace->windows->data[idx]->minimized ? SW_RESTORE
-                                                                : SW_MINIMIZE;
+  int command = window->minimized ? SW_RESTORE : SW_MINIMIZE;
   ShowWindow(hwnd, command);
 
   calculate_and_position_active_workspace(wm_params);
@@ -648,19 +647,13 @@ BOOL is_window_tracked(HWND hwnd, WmParams *wm_params) {
 
 BOOL window_width_changed(HWND hwnd, RECT w_rect, WmParams *wm_params) {
   Workspace *active_workspace = get_active_workspace(wm_params);
-  Window *window = NULL;
 
-  for (size_t i = 0; i < active_workspace->windows->size; i++) {
-    if (active_workspace->windows->data[i]->handle == hwnd) {
-      window = active_workspace->windows->data[i];
-      break;
-    }
-  }
-
-  if (window == NULL) {
+  size_t idx = 0;
+  if (!get_window_idx(active_workspace, hwnd, &idx)) {
     printf("window_width_changed: Couldn't get window\n");
     return FALSE;
   }
+  Window *window = active_workspace->windows->data[idx];
 
   BOOL same_width = (window->w_rect.right - window->w_rect.left) ==
                     (w_rect.right - w_rect.left);
@@ -676,17 +669,10 @@ BOOL window_width_changed(HWND hwnd, RECT w_rect, WmParams *wm_params) {
 }
 
 void move_window(HWND hwnd, RECT w_rect, WmParams *wm_params) {
-  int w_idx = -1;
-
   Workspace *active_workspace = get_active_workspace(wm_params);
-  for (size_t i = 0; i < active_workspace->windows->size; i++) {
-    if (active_workspace->windows->data[i]->handle == hwnd) {
-      w_idx = i;
-      break;
-    }
-  }
 
-  if (w_idx < 0) {
+  size_t w_idx;
+  if (!get_window_idx(active_workspace, hwnd, &w_idx)) {
     printf("Couldn't find a window to move\n");
     return;
   }
@@ -842,6 +828,16 @@ BOOL get_window_idx(Workspace *workspace, HWND hwnd, size_t *idx) {
   }
 
   return FALSE;
+}
+
+BOOL get_window(Workspace *workspace, HWND hwnd, Window **window) {
+  size_t idx = 0;
+  if (!get_window_idx(workspace, hwnd, &idx)) {
+    return FALSE;
+  }
+
+  *window = workspace->windows->data[idx];
+  return TRUE;
 }
 
 Workspace *get_workspace(WmParams *wm_params, size_t num) {
