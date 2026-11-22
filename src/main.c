@@ -42,7 +42,7 @@ void main(void) {
   }
 
   calculate_windows_init(&wm_params);
-  position_workspaces_windows(&wm_params, 0);
+  position_workspaces_windows(&wm_params, 0, NULL);
 
   start_event_loop(&wm_params);
 
@@ -68,6 +68,14 @@ BOOL CALLBACK enum_windows_proc(HWND hwnd, LPARAM l_param) {
 
 BOOL CALLBACK enum_monitors_proc(HMONITOR hmonitor, HDC h_dev, LPRECT rect,
                                  LPARAM l_param) {
+  MONITORINFO m_info;
+  m_info.cbSize = sizeof(MONITORINFO);
+
+  if (GetMonitorInfo(hmonitor, &m_info)) {
+    printf("Monitor (%p): %d %d %d %d\n", hmonitor, m_info.rcWork.left,
+           m_info.rcWork.right, m_info.rcWork.top, m_info.rcWork.bottom);
+  }
+
   WmParams *wm_params = (WmParams *)l_param;
   get_or_create_workspace(wm_params, wm_params->workspaces->size + 1, hmonitor);
 

@@ -24,11 +24,15 @@ void highlight_window(HWND hwnd, BOOL is_active);
 void find_next_visible_window(WindowsVector *windows, size_t start_idx,
                               BOOL forward_search, size_t *idx);
 
+void select_existing_workspace(Workspace *workspace, WmParams *wm_params,
+                               HMONITOR hmonitor);
+void set_cursor_on_monitor(HMONITOR hmonitor);
+
 void calculate_and_position_active_workspace(WmParams *wm_params) {
   Workspace *active_workspace = get_active_workspace(wm_params);
 
   calculate_workspace_windows(active_workspace);
-  position_workspaces_windows(wm_params, 0);
+  position_workspaces_windows(wm_params, 0, active_workspace->monitor);
 }
 
 void calculate_windows_init(WmParams *params) {
@@ -47,7 +51,7 @@ void calculate_workspace_windows(Workspace *workspace) {
   m_info.cbSize = sizeof(MONITORINFO);
 
   if (!GetMonitorInfo(workspace->monitor, &m_info)) {
-    printf("Failed to retrieve information about monitor for workspace %zu",
+    printf("Failed to retrieve information about monitor for workspace %zu\n",
            workspace->num);
     goto Cleanup;
   }
@@ -98,7 +102,8 @@ BOOL calculate_windows(WindowsVector *windows, LPRECT m_rect) {
   return TRUE;
 }
 
-void position_workspaces_windows(WmParams *wm_params, DWORD options) {
+void position_workspaces_windows(WmParams *wm_params, DWORD options,
+                                 HMONITOR hmonitor) {
   options = options & ~WP_VISIBLE;
   size_t w_num = get_windows_number(wm_params);
 
@@ -110,6 +115,10 @@ void position_workspaces_windows(WmParams *wm_params, DWORD options) {
 
   for (size_t i = 0; i < wm_params->workspaces->size; i++) {
     Workspace *workspace = wm_params->workspaces->data[i];
+
+    if (hmonitor != NULL && workspace->monitor != hmonitor) {
+      continue;
+    }
 
     if (workspace->num == wm_params->active_workspace) {
       if (!position_windows(hdwp, wm_params->taskbar, workspace->windows,
@@ -228,7 +237,7 @@ void toggle_wm_pause(WmParams *wm_params) {
   }
 
   position_workspaces_windows(wm_params,
-                              wm_params->pause_wm ? WM_SHOWWINDOW : 0);
+                              wm_params->pause_wm ? WM_SHOWWINDOW : 0, NULL);
 }
 
 void toggle_window_pause(WmParams *wm_params) {
@@ -346,7 +355,7 @@ void highlight_window(HWND hwnd, BOOL is_active) {
 }
 
 void restore_windows(WmParams *wm_params) {
-  position_workspaces_windows(wm_params, WP_SHUTDOWN);
+  position_workspaces_windows(wm_params, WP_SHUTDOWN, NULL);
   // restore_active_tracking(wm_params);
 }
 
@@ -438,11 +447,17 @@ Workspace *select_workspace(WmParams *wm_params, size_t num) {
     return active_workspace;
   }
 
+  HMONITOR original_monitor = active_workspace->monitor;
+
   Workspace *workspace =
       get_or_create_workspace(wm_params, num, active_workspace->monitor);
 
   wm_params->active_workspace = num;
   calculate_and_position_active_workspace(wm_params);
+
+  if (workspace->monitor != original_monitor) {
+    set_cursor_on_monitor(workspace->monitor);
+  }
 
   return workspace;
 }
@@ -451,6 +466,10 @@ Workspace *get_or_create_workspace(WmParams *wm_params, size_t num,
                                    HMONITOR hmonitor) {
   Workspace *workspace = get_workspace(wm_params, num);
   if (workspace != NULL) {
+    if (workspace->windows->size == 0) {
+      select_existing_workspace(workspace, wm_params, hmonitor);
+    }
+
     return workspace;
   }
 
@@ -463,6 +482,44 @@ Workspace *get_or_create_workspace(WmParams *wm_params, size_t num,
   INIT_VECTOR(new_workspace->windows);
 
   return new_workspace;
+}
+
+void select_existing_workspace(Workspace *workspace, WmParams *wm_params,
+                               HMONITOR hmonitor) {
+  // selected workspace belongs the same monitor as prev workspace
+  if (workspace->monitor == hmonitor) {
+    return;
+  }
+
+  for (size_t i = 0; i < wm_params->workspaces->size; i++) {
+    if (wm_params->workspaces->data[i] == workspace) {
+      continue;
+    }
+
+    // there is a workspace that belongs to the monitor
+    if (wm_params->workspaces->data[i]->monitor == workspace->monitor) {
+      workspace->monitor = hmonitor;
+    }
+  }
+}
+
+void set_cursor_on_monitor(HMONITOR hmonitor) {
+  MONITORINFO m_info;
+  m_info.cbSize = sizeof(MONITORINFO);
+
+  if (!GetMonitorInfo(hmonitor, &m_info)) {
+    printf("Failed to retrieve information about monitor %p\n", hmonitor);
+  }
+
+  int x_pos =
+      m_info.rcWork.left + (m_info.rcWork.right - m_info.rcWork.left) / 2;
+  int y_pos =
+      m_info.rcWork.bottom + (m_info.rcWork.top - m_info.rcWork.bottom) / 2;
+  printf("Cursor position (%d, %d)", x_pos, y_pos);
+
+  if (!SetCursorPos(x_pos, y_pos)) {
+    print_last_error();
+  }
 }
 
 BOOL is_window_manageable(HWND hwnd) {
@@ -615,7 +672,8 @@ void log_state(WmParams *wm_params) {
   for (size_t i = 0; i < wm_params->workspaces->size; i++) {
     Workspace *workspace = wm_params->workspaces->data[i];
 
-    printf("Workspace %zu:\n", workspace->num);
+    printf("Workspace %zu (Monitor: %p):\n", workspace->num,
+           workspace->monitor);
     for (size_t j = 0; j < workspace->windows->size; j++) {
       if (workspace->windows->data[j] == NULL) {
         continue;

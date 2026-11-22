@@ -7,7 +7,8 @@ void calculate_and_position_active_workspace(WmParams *params);
 
 void calculate_windows_init(WmParams *wm_params);
 
-void position_workspaces_windows(WmParams *wm_params, DWORD options);
+void position_workspaces_windows(WmParams *wm_params, DWORD options,
+                                 HMONITOR hmonitor);
 
 void calculate_workspace_windows(Workspace *workspace);
 
