@@ -30,6 +30,8 @@ void set_cursor_on_monitor(HMONITOR hmonitor);
 
 void set_prev_next_workspace_visibility(Workspace *prev_workspace,
                                         Workspace *next_workspace);
+BOOL move_to_next_workspace(WmParams *wm_params, Workspace *active_workspace,
+                            BOOL forward_search, Workspace **next_workspace);
 
 void calculate_and_position_visible_workspaces(WmParams *wm_params) {
   for (size_t i = 0; i < wm_params->workspaces->size; i++) {
@@ -305,6 +307,13 @@ void swap_windows(WmParams *wm_params, DWORD direction) {
                            direction == MOD_ALT_SHIFT_RIGHT, &target_idx);
 
   if (target_idx == idx) {
+    Workspace *next_workspace = NULL;
+    if (move_to_next_workspace(wm_params, active_workspace,
+                               direction == MOD_ALT_SHIFT_RIGHT,
+                               &next_workspace)) {
+      // TODO: remove from active, add to new workspace, select new workspace
+      // calculate_and_position_visible_workspaces(wm_params);
+    }
     return;
   }
 
@@ -342,6 +351,16 @@ void move_focus(WmParams *wm_params, DWORD direction) {
                            direction == MOD_ALT_RIGHT, &target_idx);
 
   if (target_idx == idx) {
+    Workspace *next_workspace = NULL;
+    if (move_to_next_workspace(wm_params, active_workspace,
+                               direction == MOD_ALT_RIGHT, &next_workspace)) {
+      size_t new_start_idx =
+          direction == MOD_ALT_RIGHT ? 0 : next_workspace->windows->size - 1;
+      size_t new_idx = new_start_idx;
+      find_next_visible_window(next_workspace->windows, new_start_idx,
+                               direction == MOD_ALT_RIGHT, &new_idx);
+      SetForegroundWindow(next_workspace->windows->data[new_idx]->handle);
+    }
     return;
   }
 
@@ -687,9 +706,11 @@ void log_state(WmParams *wm_params) {
       }
 
       Window *window = workspace->windows->data[j];
-      printf("  %s: position (l = %d t = %d r = %d b = %d); hwnd (%p);\n",
+      printf("  %s: position (l = %d t = %d r = %d b = %d); hwnd (%p); "
+             "Minimized: %d; Events Paused: %d; User Sized: %d\n",
              window->process_name, window->w_rect.left, window->w_rect.top,
-             window->w_rect.right, window->w_rect.bottom, window->handle);
+             window->w_rect.right, window->w_rect.bottom, window->handle,
+             window->minimized, window->events_paused, window->user_sized);
     }
   }
 
@@ -928,7 +949,7 @@ BOOL active_window_belongs_to_active_workspace(WmParams *wm_params,
   size_t idx;
   if (!get_window_idx(active_workspace, *hwnd, &idx)) {
     printf("Active window doesn't belong to the active "
-           "workspace\n",
+           "workspace (%p)\n",
            *hwnd);
     return FALSE;
   }
@@ -946,7 +967,7 @@ void find_next_visible_window(WindowsVector *windows, size_t start_idx,
 
   if (forward_search) {
     for (size_t i = start_idx + 1; i < windows->size; i++) {
-      if (!windows->data[i]->minimized || !windows->data[i]->events_paused) {
+      if (!windows->data[i]->minimized && !windows->data[i]->events_paused) {
         *idx = i;
         return;
       }
@@ -956,7 +977,7 @@ void find_next_visible_window(WindowsVector *windows, size_t start_idx,
   }
 
   for (int i = start_idx - 1; i >= 0; i--) {
-    if (!windows->data[i]->minimized || !windows->data[i]->events_paused) {
+    if (!windows->data[i]->minimized && !windows->data[i]->events_paused) {
       *idx = i;
       return;
     }
@@ -996,6 +1017,45 @@ void set_prev_next_workspace_visibility(Workspace *prev_workspace,
   if (prev_workspace->monitor == next_workspace->monitor) {
     prev_workspace->visible = FALSE;
   }
+}
+
+BOOL move_to_next_workspace(WmParams *wm_params, Workspace *active_workspace,
+                            BOOL forward_search, Workspace **next_workspace) {
+  MONITORINFO am_info, m_info;
+  am_info.cbSize = sizeof(MONITORINFO);
+  m_info.cbSize = sizeof(MONITORINFO);
+
+  if (!GetMonitorInfo(active_workspace->monitor, &am_info)) {
+    printf("Failed to retrieve information about monitor %p\n",
+           active_workspace->monitor);
+  }
+
+  int m_coord = forward_search ? am_info.rcWork.left : am_info.rcWork.right;
+
+  for (size_t i = 0; i < wm_params->workspaces->size; i++) {
+    if (wm_params->workspaces->data[i] == active_workspace ||
+        !wm_params->workspaces->data[i]->visible) {
+      continue;
+    }
+
+    if (GetMonitorInfo(wm_params->workspaces->data[i]->monitor, &m_info)) {
+      int new_m_coord =
+          forward_search ? m_info.rcWork.left : m_info.rcWork.right;
+
+      BOOL save_coords = *next_workspace != NULL
+                             ? (forward_search ? new_m_coord <= m_coord
+                                               : new_m_coord >= m_coord)
+                             : (forward_search ? new_m_coord >= m_coord
+                                               : new_m_coord <= m_coord);
+
+      if (save_coords) {
+        *next_workspace = wm_params->workspaces->data[i];
+        m_coord = new_m_coord;
+      }
+    }
+  }
+
+  return *next_workspace != NULL;
 }
 
 void print_last_error() {

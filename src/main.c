@@ -24,11 +24,6 @@ BOOL init(WmParams *wm_params) {
   }
 
   EnumDisplayMonitors(NULL, NULL, enum_monitors_proc, (LPARAM)wm_params);
-
-  if (wm_params->workspaces->size > 0) {
-    wm_params->workspaces->data[0]->visible = TRUE;
-  }
-
   EnumWindows(enum_windows_proc, (LPARAM)wm_params);
 
   // set_active_tracking(wm_params);
@@ -82,7 +77,9 @@ BOOL CALLBACK enum_monitors_proc(HMONITOR hmonitor, HDC h_dev, LPRECT rect,
   }
 
   WmParams *wm_params = (WmParams *)l_param;
-  get_or_create_workspace(wm_params, wm_params->workspaces->size + 1, hmonitor);
+  Workspace *workspace = get_or_create_workspace(
+      wm_params, wm_params->workspaces->size + 1, hmonitor);
+  workspace->visible = TRUE;
 
   return TRUE;
 }

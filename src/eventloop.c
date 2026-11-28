@@ -177,16 +177,11 @@ VOID handle_win_events(HWINEVENTHOOK hook, DWORD event, HWND hwnd, LONG o_id,
     window_moved_or_resized(hwnd, g_wm_params);
   }
 
-  // TODO:
-  if (event == EVENT_OBJECT_FOCUS) {
-    set_active_workspace(hwnd, g_wm_params);
-  }
-
   // focused window changed
   // TODO: if there are noticeable perf issues when highlighting
   // then add dedicated function
   if (event == EVENT_SYSTEM_FOREGROUND) {
-    // select workspace if changed, hm?
+    set_active_workspace(hwnd, g_wm_params);
   }
 
   calculate_and_position_visible_workspaces(g_wm_params);
