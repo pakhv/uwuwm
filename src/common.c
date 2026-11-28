@@ -311,8 +311,15 @@ void swap_windows(WmParams *wm_params, DWORD direction) {
     if (move_to_next_workspace(wm_params, active_workspace,
                                direction == MOD_ALT_SHIFT_RIGHT,
                                &next_workspace)) {
-      // TODO: remove from active, add to new workspace, select new workspace
-      // calculate_and_position_visible_workspaces(wm_params);
+      Window *window_to_move = NULL;
+      remove_window(hwnd, wm_params->workspaces, &window_to_move);
+      windows_vec_insert(
+          next_workspace->windows, window_to_move,
+          direction == MOD_ALT_SHIFT_RIGHT ? 0 : next_workspace->windows->size);
+      set_prev_next_workspace_visibility(active_workspace, next_workspace);
+      wm_params->active_workspace = next_workspace->num;
+
+      calculate_and_position_visible_workspaces(wm_params);
     }
     return;
   }

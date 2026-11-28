@@ -112,6 +112,7 @@ typedef struct {
 
 void workspaces_vec_add(WorkspacesVector *vec, Workspace *el);
 void windows_vec_add(WindowsVector *vec, Window *el);
+void windows_vec_insert(WindowsVector *arr, Window *el, size_t idx);
 void windows_vec_remove(WindowsVector *vec, size_t idx);
 void str_vec_add(StrVector *arr, char *el);
 void cleanup_window(Window *window);

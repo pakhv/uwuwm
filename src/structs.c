@@ -11,12 +11,20 @@ void workspaces_vec_add(WorkspacesVector *arr, Workspace *el) {
 }
 
 void windows_vec_add(WindowsVector *arr, Window *el) {
+  windows_vec_insert(arr, el, arr->size);
+}
+
+void windows_vec_insert(WindowsVector *arr, Window *el, size_t idx) {
   if (arr->capacity <= arr->size) {
     arr->capacity = 2 * (arr->size + 1);
     arr->data = realloc(arr->data, arr->capacity * sizeof(Window *));
   }
 
-  arr->data[arr->size] = el;
+  for (size_t i = arr->size; i > idx; i--) {
+    arr->data[i] = arr->data[i - 1];
+  }
+
+  arr->data[idx] = el;
   arr->size += 1;
 }
 
