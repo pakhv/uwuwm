@@ -83,6 +83,7 @@ typedef struct {
 
 typedef struct {
   size_t num;
+  BOOL visible;
   HMONITOR monitor;
   WindowsVector *windows;
 } Workspace;

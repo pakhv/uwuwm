@@ -3,12 +3,11 @@
 Workspace *get_or_create_workspace(WmParams *wm_params, size_t num,
                                    HMONITOR hmonitor);
 
-void calculate_and_position_active_workspace(WmParams *params);
+void calculate_and_position_visible_workspaces(WmParams *params);
 
 void calculate_windows_init(WmParams *wm_params);
 
-void position_workspaces_windows(WmParams *wm_params, DWORD options,
-                                 HMONITOR hmonitor);
+void position_workspaces_windows(WmParams *wm_params, DWORD options);
 
 void calculate_workspace_windows(Workspace *workspace);
 

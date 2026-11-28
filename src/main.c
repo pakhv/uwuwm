@@ -24,6 +24,11 @@ BOOL init(WmParams *wm_params) {
   }
 
   EnumDisplayMonitors(NULL, NULL, enum_monitors_proc, (LPARAM)wm_params);
+
+  if (wm_params->workspaces->size > 0) {
+    wm_params->workspaces->data[0]->visible = TRUE;
+  }
+
   EnumWindows(enum_windows_proc, (LPARAM)wm_params);
 
   // set_active_tracking(wm_params);
@@ -42,7 +47,7 @@ void main(void) {
   }
 
   calculate_windows_init(&wm_params);
-  position_workspaces_windows(&wm_params, 0, NULL);
+  position_workspaces_windows(&wm_params, 0);
 
   start_event_loop(&wm_params);
 

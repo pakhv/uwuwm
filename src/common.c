@@ -28,11 +28,17 @@ void select_existing_workspace(Workspace *workspace, WmParams *wm_params,
                                HMONITOR hmonitor);
 void set_cursor_on_monitor(HMONITOR hmonitor);
 
-void calculate_and_position_active_workspace(WmParams *wm_params) {
-  Workspace *active_workspace = get_active_workspace(wm_params);
+void set_prev_next_workspace_visibility(Workspace *prev_workspace,
+                                        Workspace *next_workspace);
 
-  calculate_workspace_windows(active_workspace);
-  position_workspaces_windows(wm_params, 0, active_workspace->monitor);
+void calculate_and_position_visible_workspaces(WmParams *wm_params) {
+  for (size_t i = 0; i < wm_params->workspaces->size; i++) {
+    if (wm_params->workspaces->data[i]->visible) {
+      calculate_workspace_windows(wm_params->workspaces->data[i]);
+    }
+  }
+
+  position_workspaces_windows(wm_params, 0);
 }
 
 void calculate_windows_init(WmParams *params) {
@@ -102,8 +108,7 @@ BOOL calculate_windows(WindowsVector *windows, LPRECT m_rect) {
   return TRUE;
 }
 
-void position_workspaces_windows(WmParams *wm_params, DWORD options,
-                                 HMONITOR hmonitor) {
+void position_workspaces_windows(WmParams *wm_params, DWORD options) {
   options = options & ~WP_VISIBLE;
   size_t w_num = get_windows_number(wm_params);
 
@@ -116,11 +121,7 @@ void position_workspaces_windows(WmParams *wm_params, DWORD options,
   for (size_t i = 0; i < wm_params->workspaces->size; i++) {
     Workspace *workspace = wm_params->workspaces->data[i];
 
-    if (hmonitor != NULL && workspace->monitor != hmonitor) {
-      continue;
-    }
-
-    if (workspace->num == wm_params->active_workspace) {
+    if (workspace->visible) {
       if (!position_windows(hdwp, wm_params->taskbar, workspace->windows,
                             options | WP_VISIBLE)) {
         printf("Failed to position visible windows\n");
@@ -214,9 +215,12 @@ void move_active_window_to_workspace(WmParams *wm_params, size_t num) {
   Window *window_to_move = NULL;
   remove_window(hwnd, wm_params->workspaces, &window_to_move);
   windows_vec_add(new_window_workspace->windows, window_to_move);
+
+  set_prev_next_workspace_visibility(active_workspace, new_window_workspace);
+
   wm_params->active_workspace = num;
 
-  calculate_and_position_active_workspace(wm_params);
+  calculate_and_position_visible_workspaces(wm_params);
 }
 
 void close_window(WmParams *wm_params) {
@@ -237,7 +241,7 @@ void toggle_wm_pause(WmParams *wm_params) {
   }
 
   position_workspaces_windows(wm_params,
-                              wm_params->pause_wm ? WM_SHOWWINDOW : 0, NULL);
+                              wm_params->pause_wm ? WM_SHOWWINDOW : 0);
 }
 
 void toggle_window_pause(WmParams *wm_params) {
@@ -255,7 +259,7 @@ void toggle_window_pause(WmParams *wm_params) {
 
   window->events_paused = !window->events_paused;
 
-  calculate_and_position_active_workspace(wm_params);
+  calculate_and_position_visible_workspaces(wm_params);
 }
 
 void minimize_restore(WmParams *wm_params) {
@@ -274,7 +278,7 @@ void minimize_restore(WmParams *wm_params) {
   int command = window->minimized ? SW_RESTORE : SW_MINIMIZE;
   ShowWindow(hwnd, command);
 
-  calculate_and_position_active_workspace(wm_params);
+  calculate_and_position_visible_workspaces(wm_params);
 
   focus_window_if_none_focused(wm_params, hwnd);
 }
@@ -309,7 +313,7 @@ void swap_windows(WmParams *wm_params, DWORD direction) {
       active_workspace->windows->data[target_idx];
   active_workspace->windows->data[target_idx] = tmp_window;
 
-  calculate_and_position_active_workspace(wm_params);
+  calculate_and_position_visible_workspaces(wm_params);
 }
 
 void move_focus(WmParams *wm_params, DWORD direction) {
@@ -355,7 +359,7 @@ void highlight_window(HWND hwnd, BOOL is_active) {
 }
 
 void restore_windows(WmParams *wm_params) {
-  position_workspaces_windows(wm_params, WP_SHUTDOWN, NULL);
+  position_workspaces_windows(wm_params, WP_SHUTDOWN);
   // restore_active_tracking(wm_params);
 }
 
@@ -452,8 +456,10 @@ Workspace *select_workspace(WmParams *wm_params, size_t num) {
   Workspace *workspace =
       get_or_create_workspace(wm_params, num, active_workspace->monitor);
 
+  set_prev_next_workspace_visibility(active_workspace, workspace);
+
   wm_params->active_workspace = num;
-  calculate_and_position_active_workspace(wm_params);
+  calculate_and_position_visible_workspaces(wm_params);
 
   if (workspace->monitor != original_monitor) {
     set_cursor_on_monitor(workspace->monitor);
@@ -477,6 +483,7 @@ Workspace *get_or_create_workspace(WmParams *wm_params, size_t num,
   workspaces_vec_add(wm_params->workspaces, new_workspace);
 
   new_workspace->num = num;
+  new_workspace->visible = FALSE;
   new_workspace->monitor = hmonitor;
   new_workspace->windows = malloc(sizeof(WindowsVector));
   INIT_VECTOR(new_workspace->windows);
@@ -980,6 +987,15 @@ void focus_window_if_none_focused(WmParams *wm_params, HWND last_focused_hwnd) {
   }
 
   SetForegroundWindow(active_workspace->windows->data[next_window_idx]->handle);
+}
+
+void set_prev_next_workspace_visibility(Workspace *prev_workspace,
+                                        Workspace *next_workspace) {
+  next_workspace->visible = TRUE;
+
+  if (prev_workspace->monitor == next_workspace->monitor) {
+    prev_workspace->visible = FALSE;
+  }
 }
 
 void print_last_error() {

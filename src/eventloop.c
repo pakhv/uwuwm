@@ -151,7 +151,7 @@ VOID handle_win_events(HWINEVENTHOOK hook, DWORD event, HWND hwnd, LONG o_id,
       goto Release;
     }
 
-    calculate_and_position_active_workspace(g_wm_params);
+    calculate_and_position_visible_workspaces(g_wm_params);
     goto Release;
   }
 
@@ -161,7 +161,7 @@ VOID handle_win_events(HWINEVENTHOOK hook, DWORD event, HWND hwnd, LONG o_id,
       goto Release;
     }
 
-    calculate_and_position_active_workspace(g_wm_params);
+    calculate_and_position_visible_workspaces(g_wm_params);
     goto Release;
   }
 
@@ -189,7 +189,7 @@ VOID handle_win_events(HWINEVENTHOOK hook, DWORD event, HWND hwnd, LONG o_id,
     // select workspace if changed, hm?
   }
 
-  calculate_and_position_active_workspace(g_wm_params);
+  calculate_and_position_visible_workspaces(g_wm_params);
 
   // focus a window after minimizing or closing a window
   // if all active workspace windows are minimized
