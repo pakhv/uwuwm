@@ -1,11 +1,17 @@
 # uwuwm
 
 # TODO
-  - multiple monitors setup
-    - (+) select workspace + set cursor position
-    - drag window to a different monitor
   - reload
   - fix logging
+    - more consistency and structure
+    - use constants
+  - configuration file
+    - ignored executables
+    - bind workspaces to monitors
+  - multiple monitors setup
+    - (+) select workspace + set cursor position
+    - (+) drag window to a different monitor
+    - monitor connected/disconnected
   - (?) funny blink when minimizing an app using its icon (sometimes?) 
     - disabling animations is the way
   - (?) hide cursor on any wm command and recover on mouse move

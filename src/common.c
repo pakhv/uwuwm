@@ -32,6 +32,7 @@ void set_prev_next_workspace_visibility(Workspace *prev_workspace,
                                         Workspace *next_workspace);
 BOOL move_to_next_workspace(WmParams *wm_params, Workspace *active_workspace,
                             BOOL forward_search, Workspace **next_workspace);
+BOOL window_moved_to_diff_monitor(WmParams *wm_params, HWND hwnd, RECT w_rect);
 
 void calculate_and_position_visible_workspaces(WmParams *wm_params) {
   for (size_t i = 0; i < wm_params->workspaces->size; i++) {
@@ -776,7 +777,9 @@ void move_window(HWND hwnd, RECT w_rect, WmParams *wm_params) {
     return;
   }
 
-  // TODO: user can drag a window to a workspace on another monitor
+  if (window_moved_to_diff_monitor(wm_params, hwnd, w_rect)) {
+    active_workspace = get_active_workspace(wm_params);
+  }
 
   int s_idx = -1;
   for (size_t i = 0; i < active_workspace->windows->size; i++) {
@@ -1052,24 +1055,72 @@ BOOL move_to_next_workspace(WmParams *wm_params, Workspace *active_workspace,
     }
 
     Workspace *cur_workspace = wm_params->workspaces->data[i];
-    if (GetMonitorInfo(cur_workspace->monitor, &m_info)) {
-      int new_d_coord = abs(m_info.rcWork.left - am_info.rcWork.left);
-      BOOL correct_dir = forward_search
-                             ? m_info.rcWork.left >= am_info.rcWork.left
-                             : m_info.rcWork.left <= am_info.rcWork.left;
+    if (!GetMonitorInfo(cur_workspace->monitor, &m_info)) {
+      printf("Failed to retrieve information about monitor %p\n",
+             active_workspace->monitor);
+      continue;
+    }
 
-      BOOL save_coords = *next_workspace != NULL
-                             ? correct_dir && new_d_coord <= d_coord
-                             : correct_dir;
+    int new_d_coord = abs(m_info.rcWork.left - am_info.rcWork.left);
+    BOOL correct_dir = forward_search
+                           ? m_info.rcWork.left >= am_info.rcWork.left
+                           : m_info.rcWork.left <= am_info.rcWork.left;
 
-      if (save_coords) {
-        *next_workspace = wm_params->workspaces->data[i];
-        d_coord = new_d_coord;
-      }
+    BOOL save_coords = *next_workspace != NULL
+                           ? correct_dir && new_d_coord <= d_coord
+                           : correct_dir;
+
+    if (save_coords) {
+      *next_workspace = wm_params->workspaces->data[i];
+      d_coord = new_d_coord;
     }
   }
 
   return *next_workspace != NULL;
+}
+
+BOOL window_moved_to_diff_monitor(WmParams *wm_params, HWND hwnd, RECT w_rect) {
+  Workspace *active_workspace = get_active_workspace(wm_params);
+
+  MONITORINFO m_info;
+  m_info.cbSize = sizeof(MONITORINFO);
+
+  if (!GetMonitorInfo(active_workspace->monitor, &m_info)) {
+    printf("Failed to retrieve information about monitor %p\n",
+           active_workspace->monitor);
+    return FALSE;
+  }
+
+  if (w_rect.left >= m_info.rcWork.left && w_rect.left <= m_info.rcWork.right) {
+    return FALSE;
+  }
+
+  for (size_t i = 0; i < wm_params->workspaces->size; i++) {
+    if (wm_params->workspaces->data[i] == active_workspace ||
+        !wm_params->workspaces->data[i]->visible) {
+      continue;
+    }
+
+    if (!GetMonitorInfo(wm_params->workspaces->data[i]->monitor, &m_info)) {
+      printf("Failed to retrieve information about monitor %p\n",
+             active_workspace->monitor);
+      continue;
+    }
+
+    if (!(w_rect.left >= m_info.rcWork.left &&
+          w_rect.left <= m_info.rcWork.right)) {
+      continue;
+    }
+
+    Window *removed_window = NULL;
+    remove_window(hwnd, wm_params->workspaces, &removed_window);
+    windows_vec_add(wm_params->workspaces->data[i]->windows, removed_window);
+    wm_params->active_workspace = wm_params->workspaces->data[i]->num;
+
+    return TRUE;
+  }
+
+  return FALSE;
 }
 
 void print_last_error() {
