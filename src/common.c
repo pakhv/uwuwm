@@ -321,6 +321,7 @@ void swap_windows(WmParams *wm_params, DWORD direction) {
 
       calculate_and_position_visible_workspaces(wm_params);
     }
+
     return;
   }
 
@@ -361,6 +362,10 @@ void move_focus(WmParams *wm_params, DWORD direction) {
     Workspace *next_workspace = NULL;
     if (move_to_next_workspace(wm_params, active_workspace,
                                direction == MOD_ALT_RIGHT, &next_workspace)) {
+      if (next_workspace->windows->size == 0) {
+        return;
+      }
+
       size_t new_start_idx =
           direction == MOD_ALT_RIGHT ? 0 : next_workspace->windows->size - 1;
       size_t new_idx = new_start_idx;
@@ -368,6 +373,7 @@ void move_focus(WmParams *wm_params, DWORD direction) {
                                direction == MOD_ALT_RIGHT, &new_idx);
       SetForegroundWindow(next_workspace->windows->data[new_idx]->handle);
     }
+
     return;
   }
 
@@ -1037,7 +1043,7 @@ BOOL move_to_next_workspace(WmParams *wm_params, Workspace *active_workspace,
            active_workspace->monitor);
   }
 
-  int m_coord = forward_search ? am_info.rcWork.left : am_info.rcWork.right;
+  int d_coord = 0;
 
   for (size_t i = 0; i < wm_params->workspaces->size; i++) {
     if (wm_params->workspaces->data[i] == active_workspace ||
@@ -1045,19 +1051,20 @@ BOOL move_to_next_workspace(WmParams *wm_params, Workspace *active_workspace,
       continue;
     }
 
-    if (GetMonitorInfo(wm_params->workspaces->data[i]->monitor, &m_info)) {
-      int new_m_coord =
-          forward_search ? m_info.rcWork.left : m_info.rcWork.right;
+    Workspace *cur_workspace = wm_params->workspaces->data[i];
+    if (GetMonitorInfo(cur_workspace->monitor, &m_info)) {
+      int new_d_coord = abs(m_info.rcWork.left - am_info.rcWork.left);
+      BOOL correct_dir = forward_search
+                             ? m_info.rcWork.left >= am_info.rcWork.left
+                             : m_info.rcWork.left <= am_info.rcWork.left;
 
       BOOL save_coords = *next_workspace != NULL
-                             ? (forward_search ? new_m_coord <= m_coord
-                                               : new_m_coord >= m_coord)
-                             : (forward_search ? new_m_coord >= m_coord
-                                               : new_m_coord <= m_coord);
+                             ? correct_dir && new_d_coord <= d_coord
+                             : correct_dir;
 
       if (save_coords) {
         *next_workspace = wm_params->workspaces->data[i];
-        m_coord = new_m_coord;
+        d_coord = new_d_coord;
       }
     }
   }

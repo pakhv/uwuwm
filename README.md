@@ -3,6 +3,7 @@
 # TODO
   - multiple monitors setup
     - (+) select workspace + set cursor position
+    - drag window to a different monitor
   - reload
   - fix logging
   - (?) funny blink when minimizing an app using its icon (sometimes?) 
