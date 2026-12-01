@@ -1,5 +1,11 @@
 #include "structs.h"
 
+#ifndef COMMON_H
+#define COMMON_H
+
+extern const char *ERROR_COULD_NOT_GET_MONITOR_INFO;
+extern const char *ERROR_COULD_NOT_POSITION_WINDOWS;
+
 Workspace *get_or_create_workspace(WmParams *wm_params, size_t num,
                                    HMONITOR hmonitor);
 
@@ -57,3 +63,5 @@ BOOL skip_window(WmParams *wm_params, HWND hwnd);
 void save_window_position(HWND hwnd, WmParams *wm_params);
 
 void print_last_error();
+
+#endif

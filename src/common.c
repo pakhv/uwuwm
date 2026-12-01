@@ -2,6 +2,10 @@
 #include <dwmapi.h>
 #include <stdio.h>
 
+const char *ERROR_COULD_NOT_GET_MONITOR_INFO =
+    "Failed to retrieve information about monitor %p\n";
+const char *ERROR_COULD_NOT_POSITION_WINDOWS = "Failed to position windows\n";
+
 BOOL calculate_windows(WindowsVector *windows, LPRECT m_rect);
 BOOL position_windows(HDWP hdwp, ITaskbarList *taskbar, WindowsVector *windows,
                       DWORD options);
@@ -60,8 +64,7 @@ void calculate_workspace_windows(Workspace *workspace) {
   m_info.cbSize = sizeof(MONITORINFO);
 
   if (!GetMonitorInfo(workspace->monitor, &m_info)) {
-    printf("Failed to retrieve information about monitor for workspace %zu\n",
-           workspace->num);
+    printf(ERROR_COULD_NOT_GET_MONITOR_INFO, workspace->monitor);
     goto Cleanup;
   }
 
@@ -117,7 +120,7 @@ void position_workspaces_windows(WmParams *wm_params, DWORD options) {
 
   HDWP hdwp = BeginDeferWindowPos(w_num);
   if (hdwp == NULL) {
-    printf("Failed to position windows\n");
+    printf(ERROR_COULD_NOT_POSITION_WINDOWS);
     return;
   }
 
@@ -127,7 +130,6 @@ void position_workspaces_windows(WmParams *wm_params, DWORD options) {
     if (workspace->visible) {
       if (!position_windows(hdwp, wm_params->taskbar, workspace->windows,
                             options | WP_VISIBLE)) {
-        printf("Failed to position visible windows\n");
         return;
       }
 
@@ -136,13 +138,12 @@ void position_workspaces_windows(WmParams *wm_params, DWORD options) {
 
     if (!position_windows(hdwp, wm_params->taskbar, workspace->windows,
                           options)) {
-      printf("Failed to position invisible windows\n");
       return;
     }
   }
 
   if (!EndDeferWindowPos(hdwp)) {
-    printf("Failed to position windows\n");
+    printf(ERROR_COULD_NOT_POSITION_WINDOWS);
   }
 
   log_state(wm_params);
@@ -393,7 +394,7 @@ void highlight_window(HWND hwnd, BOOL is_active) {
 
 void restore_windows(WmParams *wm_params) {
   position_workspaces_windows(wm_params, WP_SHUTDOWN);
-  // restore_active_tracking(wm_params);
+  restore_active_tracking(wm_params);
 }
 
 BOOL map_to_window_coords(HWND hwnd, LPRECT t_rect) {
@@ -548,7 +549,7 @@ void set_cursor_on_monitor(HMONITOR hmonitor) {
   m_info.cbSize = sizeof(MONITORINFO);
 
   if (!GetMonitorInfo(hmonitor, &m_info)) {
-    printf("Failed to retrieve information about monitor %p\n", hmonitor);
+    printf(ERROR_COULD_NOT_GET_MONITOR_INFO, hmonitor);
   }
 
   int x_pos =
@@ -748,12 +749,12 @@ BOOL is_window_tracked(HWND hwnd, WmParams *wm_params) {
 BOOL window_width_changed(HWND hwnd, RECT w_rect, WmParams *wm_params) {
   Workspace *active_workspace = get_active_workspace(wm_params);
 
-  size_t idx = 0;
-  if (!get_window_idx(active_workspace, hwnd, &idx)) {
-    printf("window_width_changed: Couldn't get window\n");
+  Window *window = NULL;
+  if (!get_window(active_workspace, hwnd, &window)) {
+    printf("Window width is not changed. Couldn't find the window (%p)\n",
+           hwnd);
     return FALSE;
   }
-  Window *window = active_workspace->windows->data[idx];
 
   BOOL same_width = (window->w_rect.right - window->w_rect.left) ==
                     (w_rect.right - w_rect.left);
@@ -956,7 +957,7 @@ BOOL active_window_belongs_to_active_workspace(WmParams *wm_params,
                                                HWND *hwnd) {
   *hwnd = GetForegroundWindow();
   if (hwnd == NULL) {
-    printf("No windows are active at the moment\n");
+    printf("No active windows at the moment\n");
     return FALSE;
   }
 
@@ -1042,8 +1043,7 @@ BOOL move_to_next_workspace(WmParams *wm_params, Workspace *active_workspace,
   m_info.cbSize = sizeof(MONITORINFO);
 
   if (!GetMonitorInfo(active_workspace->monitor, &am_info)) {
-    printf("Failed to retrieve information about monitor %p\n",
-           active_workspace->monitor);
+    printf(ERROR_COULD_NOT_GET_MONITOR_INFO, active_workspace->monitor);
   }
 
   int d_coord = 0;
@@ -1056,8 +1056,7 @@ BOOL move_to_next_workspace(WmParams *wm_params, Workspace *active_workspace,
 
     Workspace *cur_workspace = wm_params->workspaces->data[i];
     if (!GetMonitorInfo(cur_workspace->monitor, &m_info)) {
-      printf("Failed to retrieve information about monitor %p\n",
-             active_workspace->monitor);
+      printf(ERROR_COULD_NOT_GET_MONITOR_INFO, active_workspace->monitor);
       continue;
     }
 
@@ -1086,8 +1085,7 @@ BOOL window_moved_to_diff_monitor(WmParams *wm_params, HWND hwnd, RECT w_rect) {
   m_info.cbSize = sizeof(MONITORINFO);
 
   if (!GetMonitorInfo(active_workspace->monitor, &m_info)) {
-    printf("Failed to retrieve information about monitor %p\n",
-           active_workspace->monitor);
+    printf(ERROR_COULD_NOT_GET_MONITOR_INFO, active_workspace->monitor);
     return FALSE;
   }
 
@@ -1102,8 +1100,7 @@ BOOL window_moved_to_diff_monitor(WmParams *wm_params, HWND hwnd, RECT w_rect) {
     }
 
     if (!GetMonitorInfo(wm_params->workspaces->data[i]->monitor, &m_info)) {
-      printf("Failed to retrieve information about monitor %p\n",
-             active_workspace->monitor);
+      printf(ERROR_COULD_NOT_GET_MONITOR_INFO, active_workspace->monitor);
       continue;
     }
 
