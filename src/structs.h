@@ -60,6 +60,9 @@
 #define WP_VISIBLE 0x000001
 #define WP_SHUTDOWN 0x000010
 
+#define DISPLAY_SETTINGS_CHANGED_DEBOUCE 250
+#define DISPLAY_SETTINGS_CHANGED_ID 0x01
+
 #define INIT_VECTOR(p)                                                         \
   do {                                                                         \
     p->size = 0;                                                               \

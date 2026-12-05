@@ -277,8 +277,8 @@ void create_hidden_window(WNDCLASSEX *wc) {
   wc->lpszClassName = "uwu_hidden_window";
   RegisterClassEx(wc);
 
-  g_hidden_wnd = CreateWindowEx(0, wc->lpszClassName, NULL, 0, 0, 0, 0, 0,
-                                HWND_MESSAGE, NULL, wc->hInstance, NULL);
+  g_hidden_wnd = CreateWindowEx(0, wc->lpszClassName, NULL, 0, 0, 0, 0, 0, NULL,
+                                NULL, wc->hInstance, NULL);
 }
 
 BOOL WINAPI exit_handler(DWORD c_type) {
@@ -294,6 +294,25 @@ BOOL WINAPI exit_handler(DWORD c_type) {
 LRESULT CALLBACK hidden_window_proc(HWND hwnd, UINT msg, WPARAM w_param,
                                     LPARAM l_param) {
   switch (msg) {
+  case WM_DISPLAYCHANGE:
+    SetTimer(hwnd, DISPLAY_SETTINGS_CHANGED_ID,
+             DISPLAY_SETTINGS_CHANGED_DEBOUCE, NULL);
+    return 0;
+  case WM_SETTINGCHANGE:
+    if (w_param == SPI_SETWORKAREA) {
+      SetTimer(hwnd, DISPLAY_SETTINGS_CHANGED_ID,
+               DISPLAY_SETTINGS_CHANGED_DEBOUCE, NULL);
+    }
+    return 0;
+  case WM_TIMER:
+    if (w_param == DISPLAY_SETTINGS_CHANGED_ID) {
+      KillTimer(hwnd, DISPLAY_SETTINGS_CHANGED_ID);
+
+      EnterCriticalSection(&g_lock);
+      reload_wm(g_wm_params);
+      LeaveCriticalSection(&g_lock);
+    }
+    return 0;
   case WM_CLOSE:
     PostQuitMessage(0);
     return 0;
