@@ -97,8 +97,8 @@ void register_keys() {
     printf("Failed to register Alt+M");
   }
 
-  if (!RegisterHotKey(NULL, MOD_ALT_SHIFT_M, MOD_ALT | MOD_SHIFT | 0x4000,
-                      KEY_M)) {
+  if (!RegisterHotKey(NULL, MOD_ALT_SHIFT_R, MOD_ALT | MOD_SHIFT | 0x4000,
+                      KEY_R)) {
     printf("Failed to register Alt+M");
   }
 }
@@ -120,7 +120,7 @@ void unregister_keys() {
   UnregisterHotKey(NULL, MOD_ALT_RIGHT);
 
   UnregisterHotKey(NULL, MOD_ALT_M);
-  UnregisterHotKey(NULL, MOD_ALT_SHIFT_M);
+  UnregisterHotKey(NULL, MOD_ALT_SHIFT_R);
 }
 
 VOID handle_win_events(HWINEVENTHOOK hook, DWORD event, HWND hwnd, LONG o_id,
@@ -246,6 +246,13 @@ void handle_key_presses(WPARAM w_param, WmParams *wm_params) {
     break;
   case MOD_ALT_M:
     minimize_restore(wm_params);
+    break;
+  case MOD_ALT_SHIFT_R:
+    if (!reload_wm(wm_params)) {
+      printf("Initialization failed! Exiting...\n");
+      PostMessage(g_hidden_wnd, WM_CLOSE, 0, 0);
+    }
+
     break;
   default:
     break;

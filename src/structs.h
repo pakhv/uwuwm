@@ -33,6 +33,7 @@
 #define KEY_P 0x50
 #define KEY_Q 0x51
 #define KEY_M 0x4D
+#define KEY_R 0x52
 
 // close
 #define MOD_ALT_SHIFT_Q 20
@@ -51,7 +52,7 @@
 // minimize/restore
 #define MOD_ALT_M 27
 // maximize/restore
-#define MOD_ALT_SHIFT_M 28
+#define MOD_ALT_SHIFT_R 28
 
 #define WINDOW_HIGHLIGHT_ON 0x00FF863A
 #define WINDOW_HIGHLIGHT_OFF 0x00CCCCCC

@@ -1,14 +1,13 @@
 # uwuwm
 
 # TODO
-  - reload
   - configuration file
-    [ ] ignored executables
-    [ ] bind workspaces to monitors
+    - [ ] ignored executables
+    - [ ] bind workspaces to monitors
   - multiple monitors setup
-    [x] select workspace + set cursor position
-    [x] drag window to a different monitor
-    [ ] monitor connected/disconnected
+    - [x] select workspace + set cursor position
+    - [x] drag window to a different monitor
+    - [ ] monitor connected/disconnected
   - fix logging
     - more consistency and structure
     - use constants

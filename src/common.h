@@ -62,6 +62,8 @@ BOOL skip_window(WmParams *wm_params, HWND hwnd);
 
 void save_window_position(HWND hwnd, WmParams *wm_params);
 
+BOOL reload_wm(WmParams *wm_params);
+
 void print_last_error();
 
 #endif
