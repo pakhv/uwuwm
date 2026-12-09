@@ -2,8 +2,11 @@
 
 # TODO
   - configuration file
-    - [ ] ignored executables
+    - [x] ignored executables
+    - [ ] read on reload
     - [ ] bind workspaces to monitors
+    - [ ] bind apps to workspaces
+    - [ ] persist workspace
   - fix logging
     - more consistency and structure
     - use constants

@@ -1,4 +1,5 @@
 #include "common.h"
+#include "tomlc17.h"
 #include <dwmapi.h>
 #include <stdio.h>
 #include <windows.h>
@@ -10,7 +11,6 @@ const char *ERROR_COULD_NOT_POSITION_WINDOWS = "Failed to position windows\n";
 BOOL CALLBACK enum_windows_proc(HWND h_wnd, LPARAM l_param);
 BOOL CALLBACK enum_monitors_proc(HMONITOR h_monitor, HDC h_dev, LPRECT rect,
                                  LPARAM l_param);
-BOOL init(WmParams *wm_params, BOOL reload);
 BOOL init_com(WmParams *wm_params);
 
 BOOL calculate_windows(WindowsVector *windows, LPRECT m_rect);
@@ -44,17 +44,20 @@ void set_prev_next_workspace_visibility(Workspace *prev_workspace,
 BOOL move_to_next_workspace(WmParams *wm_params, Workspace *active_workspace,
                             BOOL forward_search, Workspace **next_workspace);
 BOOL window_moved_to_diff_monitor(WmParams *wm_params, HWND hwnd, RECT w_rect);
+void create_workspaces(WmParams *wm_params);
+int compare_monitors(const void *a, const void *b);
+void read_config(WmParams *wm_params);
 
 BOOL init(WmParams *wm_params, BOOL reload) {
-  wm_params->active_workspace = 1;
+  wm_params->config = NULL;
+  read_config(wm_params);
 
-  wm_params->ignored_windows = malloc(sizeof(StrVector));
-  INIT_VECTOR(wm_params->ignored_windows)
-  // TODO:
-  str_vec_add(wm_params->ignored_windows, "Code.exe");
+  wm_params->monitors = malloc(sizeof(MonitorsVector));
+  INIT_VECTOR(wm_params->monitors)
 
   wm_params->workspaces = malloc(sizeof(WorkspacesVector));
   INIT_VECTOR(wm_params->workspaces)
+  wm_params->active_workspace = 1;
 
   if (!init_com(wm_params)) {
     printf("COM initialization failed\n");
@@ -62,6 +65,8 @@ BOOL init(WmParams *wm_params, BOOL reload) {
   }
 
   EnumDisplayMonitors(NULL, NULL, enum_monitors_proc, (LPARAM)wm_params);
+  create_workspaces(wm_params);
+
   EnumWindows(enum_windows_proc, (LPARAM)wm_params);
 
   if (!reload) {
@@ -69,6 +74,50 @@ BOOL init(WmParams *wm_params, BOOL reload) {
   }
 
   return TRUE;
+}
+
+void read_config(WmParams *wm_params) {
+  if (wm_params->config == NULL) {
+    wm_params->config = malloc(sizeof(Config));
+    wm_params->config->ignored_apps = malloc(sizeof(StrVector));
+    INIT_VECTOR(wm_params->config->ignored_apps)
+  }
+
+  toml_result_t config_t = toml_parse_file_ex("config.toml");
+  if (!config_t.ok) {
+    printf("Error parsing config: %s\n", config_t.errmsg);
+    return;
+  }
+
+  toml_datum_t ignored_apps_t =
+      toml_seek(config_t.toptab, "ignored_apps.names");
+
+  if (ignored_apps_t.type != TOML_ARRAY) {
+    printf("Missing or invalid 'ignored_apps.names' property in config\n");
+    return;
+  }
+
+  for (size_t i = 0; i < ignored_apps_t.u.arr.size; i++) {
+    toml_datum_t elem = ignored_apps_t.u.arr.elem[i];
+    if (elem.type != TOML_STRING) {
+      printf("'ingored_apps.names' element not a string\n");
+      continue;
+    }
+
+    str_vec_add(wm_params->config->ignored_apps, elem.u.s);
+  }
+}
+
+void create_workspaces(WmParams *wm_params) {
+  qsort(wm_params->monitors->data, wm_params->monitors->size, sizeof(HMONITOR),
+        compare_monitors);
+
+  for (size_t i = 0; i < wm_params->monitors->size; i++) {
+    Workspace *workspace =
+        get_or_create_workspace(wm_params, wm_params->workspaces->size + 1,
+                                wm_params->monitors->data[i]);
+    workspace->visible = TRUE;
+  }
 }
 
 BOOL CALLBACK enum_windows_proc(HWND hwnd, LPARAM l_param) {
@@ -80,7 +129,7 @@ BOOL CALLBACK enum_windows_proc(HWND hwnd, LPARAM l_param) {
     return FALSE;
   }
 
-  add_window(hwnd, active_workspace->windows, wm_params->ignored_windows);
+  add_window(hwnd, active_workspace->windows, wm_params->config->ignored_apps);
 
   return TRUE;
 }
@@ -96,9 +145,11 @@ BOOL CALLBACK enum_monitors_proc(HMONITOR hmonitor, HDC h_dev, LPRECT rect,
   }
 
   WmParams *wm_params = (WmParams *)l_param;
-  Workspace *workspace = get_or_create_workspace(
-      wm_params, wm_params->workspaces->size + 1, hmonitor);
-  workspace->visible = TRUE;
+  monitors_vec_add(wm_params->monitors, hmonitor);
+
+  // Workspace *workspace = get_or_create_workspace(
+  //     wm_params, wm_params->workspaces->size + 1, hmonitor);
+  // workspace->visible = TRUE;
 
   return TRUE;
 }
@@ -976,7 +1027,7 @@ BOOL skip_window(WmParams *wm_params, HWND hwnd) {
   char p_name[MAX_EXE_NAME_LENGTH];
   get_process_name_by_window(hwnd, p_name);
 
-  if (is_window_ignored(wm_params->ignored_windows, p_name)) {
+  if (is_window_ignored(wm_params->config->ignored_apps, p_name)) {
     return TRUE;
   }
 
@@ -1221,6 +1272,35 @@ BOOL reload_wm(WmParams *wm_params) {
   printf("Reload complete!\n");
 
   return TRUE;
+}
+
+int compare_monitors(const void *a, const void *b) {
+  HMONITOR m1 = *(const HMONITOR *)a;
+  HMONITOR m2 = *(const HMONITOR *)b;
+
+  MONITORINFO m1_info, m2_info;
+  m1_info.cbSize = sizeof(MONITORINFO);
+  m2_info.cbSize = sizeof(MONITORINFO);
+
+  if (!GetMonitorInfo(m1, &m1_info)) {
+    printf(ERROR_COULD_NOT_GET_MONITOR_INFO, m1);
+    return -1;
+  }
+
+  if (m1_info.dwFlags & MONITORINFOF_PRIMARY) {
+    return -1;
+  }
+
+  if (!GetMonitorInfo(m2, &m2_info)) {
+    printf(ERROR_COULD_NOT_GET_MONITOR_INFO, m2);
+    return -1;
+  }
+
+  if (m2_info.dwFlags & MONITORINFOF_PRIMARY) {
+    return 1;
+  }
+
+  return m1_info.rcWork.left - m2_info.rcWork.left;
 }
 
 void print_last_error() {

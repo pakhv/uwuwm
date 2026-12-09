@@ -28,7 +28,7 @@ void windows_vec_insert(WindowsVector *arr, Window *el, size_t idx) {
   arr->size += 1;
 }
 
-void str_vec_add(StrVector *arr, char *el) {
+void str_vec_add(StrVector *arr, const char *el) {
   if (arr->capacity <= arr->size) {
     arr->capacity = 2 * (arr->size + 1);
     arr->data = realloc(arr->data, arr->capacity * sizeof(char *));
@@ -38,6 +38,16 @@ void str_vec_add(StrVector *arr, char *el) {
   strcpy(new_el, el);
 
   arr->data[arr->size] = new_el;
+  arr->size += 1;
+}
+
+void monitors_vec_add(MonitorsVector *arr, HMONITOR el) {
+  if (arr->capacity <= arr->size) {
+    arr->capacity = 2 * (arr->size + 1);
+    arr->data = realloc(arr->data, arr->capacity * sizeof(HMONITOR));
+  }
+
+  arr->data[arr->size] = el;
   arr->size += 1;
 }
 
@@ -55,7 +65,7 @@ void windows_vec_remove(WindowsVector *vec, size_t idx) {
 
 void cleanup(WmParams *wm_params) {
   WorkspacesVector *workspaces = wm_params->workspaces;
-  StrVector *ignored_windows = wm_params->ignored_windows;
+  StrVector *ignored_windows = wm_params->config->ignored_apps;
   WindowsVector *windows = NULL;
 
   for (size_t i = 0; i < workspaces->size; i++) {
@@ -88,6 +98,9 @@ void cleanup(WmParams *wm_params) {
   workspaces->size = 0;
   workspaces->capacity = 0;
   free(workspaces);
+
+  free(wm_params->config);
+  free(wm_params->monitors);
 
   if (wm_params->taskbar != NULL) {
     wm_params->taskbar->lpVtbl->Release(wm_params->taskbar);

@@ -6,6 +6,8 @@
 extern const char *ERROR_COULD_NOT_GET_MONITOR_INFO;
 extern const char *ERROR_COULD_NOT_POSITION_WINDOWS;
 
+BOOL init(WmParams *wm_params, BOOL reload);
+
 Workspace *get_or_create_workspace(WmParams *wm_params, size_t num,
                                    HMONITOR hmonitor);
 
