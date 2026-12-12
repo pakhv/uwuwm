@@ -76,7 +76,6 @@ void windows_vec_remove(WindowsVector *vec, size_t idx) {
 
 void cleanup(WmParams *wm_params) {
   WorkspacesVector *workspaces = wm_params->workspaces;
-  StrVector *ignored_windows = wm_params->config->ignored_apps;
   WindowsVector *windows = NULL;
 
   for (size_t i = 0; i < workspaces->size; i++) {
@@ -96,21 +95,17 @@ void cleanup(WmParams *wm_params) {
     free(workspaces->data[i]);
   }
 
-  for (size_t i = 0; i < ignored_windows->size; i++) {
-    free(ignored_windows->data[i]);
-  }
-
-  free(ignored_windows->data);
-  ignored_windows->size = 0;
-  ignored_windows->capacity = 0;
-  free(ignored_windows);
-
   free(workspaces->data);
   workspaces->size = 0;
   workspaces->capacity = 0;
   free(workspaces);
 
-  free(wm_params->config);
+  cleanup_config(wm_params->config);
+  wm_params->config = NULL;
+
+  free(wm_params->monitors->data);
+  wm_params->monitors->size = 0;
+  wm_params->monitors->capacity = 0;
   free(wm_params->monitors);
 
   if (wm_params->taskbar != NULL) {
@@ -124,4 +119,43 @@ void cleanup_window(Window *window) {
   window->handle = NULL;
   window->process_name = NULL;
   free(window);
+}
+
+void cleanup_config(Config *config) {
+  WorkspaceConfigsVector *workspaces = config->workspaces;
+  for (size_t i = 0; i < workspaces->size; i++) {
+    for (size_t j = 0; j < workspaces->data[i]->bind_apps->size; j++) {
+      free(workspaces->data[i]->bind_apps->data[j]);
+    }
+
+    free(workspaces->data[i]->bind_apps->data);
+    workspaces->data[i]->bind_apps->size = 0;
+    workspaces->data[i]->bind_apps->capacity = 0;
+    free(workspaces->data[i]->bind_apps);
+
+    workspaces->data[i]->bind_to_monitor = NOT_BOUND;
+    workspaces->data[i]->number = 0;
+    workspaces->data[i]->persist = FALSE;
+
+    free(workspaces->data[i]);
+  }
+
+  free(workspaces->data);
+  workspaces->capacity = 0;
+  workspaces->size = 0;
+  free(workspaces);
+
+  StrVector *ignored_windows = config->ignored_apps;
+  for (size_t i = 0; i < ignored_windows->size; i++) {
+    free(ignored_windows->data[i]);
+  }
+
+  free(ignored_windows->data);
+  ignored_windows->size = 0;
+  ignored_windows->capacity = 0;
+  free(ignored_windows);
+
+  config->workspaces = NULL;
+  config->ignored_apps = NULL;
+  free(config);
 }

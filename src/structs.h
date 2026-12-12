@@ -150,6 +150,7 @@ void monitors_vec_add(MonitorsVector *arr, HMONITOR el);
 void workspace_configs_vec_add(WorkspaceConfigsVector *arr,
                                WorkspaceConfig *el);
 void cleanup_window(Window *window);
+void cleanup_config(Config *config);
 void cleanup(WmParams *wm_params);
 
 #endif

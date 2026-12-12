@@ -49,7 +49,9 @@ int compare_monitors(const void *a, const void *b);
 void load_wm_config(WmParams *wm_params);
 
 BOOL init(WmParams *wm_params, BOOL reload) {
-  wm_params->config = NULL;
+  if (!reload) {
+    wm_params->config = NULL;
+  }
   load_wm_config(wm_params);
 
   wm_params->monitors = malloc(sizeof(MonitorsVector));
@@ -77,13 +79,9 @@ BOOL init(WmParams *wm_params, BOOL reload) {
 }
 
 void load_wm_config(WmParams *wm_params) {
-  if (wm_params->config == NULL) {
-    wm_params->config = malloc(sizeof(Config));
-    wm_params->config->ignored_apps = NULL;
-    wm_params->config->workspaces = NULL;
-  } else {
-    // cleanup
-  }
+  wm_params->config = malloc(sizeof(Config));
+  wm_params->config->ignored_apps = NULL;
+  wm_params->config->workspaces = NULL;
 
   load_config(wm_params->config);
 }
