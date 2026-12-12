@@ -63,6 +63,8 @@
 #define DISPLAY_SETTINGS_CHANGED_DEBOUCE 250
 #define DISPLAY_SETTINGS_CHANGED_ID 0x01
 
+#define NOT_BOUND -1
+
 #define INIT_VECTOR(p)                                                         \
   do {                                                                         \
     p->size = 0;                                                               \
@@ -111,6 +113,20 @@ typedef struct {
 } MonitorsVector;
 
 typedef struct {
+  size_t number;
+  int bind_to_monitor;
+  StrVector *bind_apps;
+  BOOL persist;
+} WorkspaceConfig;
+
+typedef struct {
+  WorkspaceConfig **data;
+  size_t size;
+  size_t capacity;
+} WorkspaceConfigsVector;
+
+typedef struct {
+  WorkspaceConfigsVector *workspaces;
   StrVector *ignored_apps;
 } Config;
 
@@ -125,12 +141,14 @@ typedef struct {
   Config *config;
 } WmParams;
 
-void workspaces_vec_add(WorkspacesVector *vec, Workspace *el);
-void windows_vec_add(WindowsVector *vec, Window *el);
+void workspaces_vec_add(WorkspacesVector *arr, Workspace *el);
+void windows_vec_add(WindowsVector *arr, Window *el);
 void windows_vec_insert(WindowsVector *arr, Window *el, size_t idx);
-void windows_vec_remove(WindowsVector *vec, size_t idx);
+void windows_vec_remove(WindowsVector *arr, size_t idx);
 void str_vec_add(StrVector *arr, const char *el);
 void monitors_vec_add(MonitorsVector *arr, HMONITOR el);
+void workspace_configs_vec_add(WorkspaceConfigsVector *arr,
+                               WorkspaceConfig *el);
 void cleanup_window(Window *window);
 void cleanup(WmParams *wm_params);
 

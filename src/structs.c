@@ -51,6 +51,17 @@ void monitors_vec_add(MonitorsVector *arr, HMONITOR el) {
   arr->size += 1;
 }
 
+void workspace_configs_vec_add(WorkspaceConfigsVector *arr,
+                               WorkspaceConfig *el) {
+  if (arr->capacity <= arr->size) {
+    arr->capacity = 2 * (arr->size + 1);
+    arr->data = realloc(arr->data, arr->capacity * sizeof(WorkspaceConfig *));
+  }
+
+  arr->data[arr->size] = el;
+  arr->size += 1;
+}
+
 void windows_vec_remove(WindowsVector *vec, size_t idx) {
   if (idx >= vec->size) {
     return;

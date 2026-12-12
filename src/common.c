@@ -1,5 +1,5 @@
 #include "common.h"
-#include "tomlc17.h"
+#include "config.h"
 #include <dwmapi.h>
 #include <stdio.h>
 #include <windows.h>
@@ -46,11 +46,11 @@ BOOL move_to_next_workspace(WmParams *wm_params, Workspace *active_workspace,
 BOOL window_moved_to_diff_monitor(WmParams *wm_params, HWND hwnd, RECT w_rect);
 void create_workspaces(WmParams *wm_params);
 int compare_monitors(const void *a, const void *b);
-void read_config(WmParams *wm_params);
+void load_wm_config(WmParams *wm_params);
 
 BOOL init(WmParams *wm_params, BOOL reload) {
   wm_params->config = NULL;
-  read_config(wm_params);
+  load_wm_config(wm_params);
 
   wm_params->monitors = malloc(sizeof(MonitorsVector));
   INIT_VECTOR(wm_params->monitors)
@@ -76,36 +76,16 @@ BOOL init(WmParams *wm_params, BOOL reload) {
   return TRUE;
 }
 
-void read_config(WmParams *wm_params) {
+void load_wm_config(WmParams *wm_params) {
   if (wm_params->config == NULL) {
     wm_params->config = malloc(sizeof(Config));
-    wm_params->config->ignored_apps = malloc(sizeof(StrVector));
-    INIT_VECTOR(wm_params->config->ignored_apps)
+    wm_params->config->ignored_apps = NULL;
+    wm_params->config->workspaces = NULL;
+  } else {
+    // cleanup
   }
 
-  toml_result_t config_t = toml_parse_file_ex("config.toml");
-  if (!config_t.ok) {
-    printf("Error parsing config: %s\n", config_t.errmsg);
-    return;
-  }
-
-  toml_datum_t ignored_apps_t =
-      toml_seek(config_t.toptab, "ignored_apps.names");
-
-  if (ignored_apps_t.type != TOML_ARRAY) {
-    printf("Missing or invalid 'ignored_apps.names' property in config\n");
-    return;
-  }
-
-  for (size_t i = 0; i < ignored_apps_t.u.arr.size; i++) {
-    toml_datum_t elem = ignored_apps_t.u.arr.elem[i];
-    if (elem.type != TOML_STRING) {
-      printf("'ingored_apps.names' element not a string\n");
-      continue;
-    }
-
-    str_vec_add(wm_params->config->ignored_apps, elem.u.s);
-  }
+  load_config(wm_params->config);
 }
 
 void create_workspaces(WmParams *wm_params) {

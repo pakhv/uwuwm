@@ -12,6 +12,7 @@
                 "/Fd${workspaceFolder}\\build\\",
                 "/Fe${workspaceFolder}\\build\\uwuwm.exe",
                 "${workspaceFolder}\\src\\tomlc17.c",
+                "${workspaceFolder}\\src\\config.c",
                 "${workspaceFolder}\\src\\structs.c",
                 "${workspaceFolder}\\src\\common.c",
                 "${workspaceFolder}\\src\\eventloop.c",
