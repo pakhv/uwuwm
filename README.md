@@ -3,7 +3,7 @@
 # TODO
   - configuration file
     - [x] ignored executables
-    - [ ] read on reload
+    - [x] read on reload
     - [ ] bind workspaces to monitors
     - [ ] bind apps to workspaces
     - [ ] persist workspace
