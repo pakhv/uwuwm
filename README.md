@@ -4,7 +4,7 @@
   - configuration file
     - [x] ignored executables
     - [x] read on reload
-    - [ ] bind workspaces to monitors
+    - [x] bind workspaces to monitors
     - [ ] bind apps to workspaces
     - [ ] persist workspace
   - fix logging

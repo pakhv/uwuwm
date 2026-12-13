@@ -33,6 +33,34 @@ void load_config(Config *config) {
   }
 }
 
+BOOL get_configured_monitor_workspace_num(Config *config, size_t monitor_num,
+                                          size_t *workspace_num) {
+  for (size_t i = 0; i < config->workspaces->size; i++) {
+    if (config->workspaces->data[i]->bind_to_monitor == monitor_num) {
+      *workspace_num = config->workspaces->data[i]->number;
+      return TRUE;
+    }
+  }
+
+  return FALSE;
+}
+
+BOOL get_configured_monitor_by_workspace_num(Config *config,
+                                             size_t workspace_num,
+                                             int *monitor_num) {
+  *monitor_num = NOT_FOUND;
+
+  for (size_t i = 0; i < config->workspaces->size; i++) {
+    if (config->workspaces->data[i]->number == workspace_num &&
+        config->workspaces->data[i]->bind_to_monitor != NOT_BOUND) {
+      *monitor_num = config->workspaces->data[i]->bind_to_monitor;
+      return TRUE;
+    }
+  }
+
+  return FALSE;
+}
+
 void parse_workspaces(Config *config, toml_datum_t *workspaces_t) {
   for (size_t i = 0; i < workspaces_t->u.arr.size; i++) {
     toml_datum_t workspace_t = workspaces_t->u.arr.elem[i];
@@ -64,7 +92,8 @@ void parse_workspaces(Config *config, toml_datum_t *workspaces_t) {
 
     toml_datum_t persist_t = toml_get(workspace_t, "persist");
 
-    if (persist_t.type == TOML_BOOLEAN) {
+    if (persist_t.type == TOML_BOOLEAN &&
+        workspace_config->bind_to_monitor != NOT_BOUND) {
       workspace_config->persist = persist_t.u.boolean;
     }
 

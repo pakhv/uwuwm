@@ -64,6 +64,7 @@
 #define DISPLAY_SETTINGS_CHANGED_ID 0x01
 
 #define NOT_BOUND -1
+#define NOT_FOUND -1
 
 #define INIT_VECTOR(p)                                                         \
   do {                                                                         \

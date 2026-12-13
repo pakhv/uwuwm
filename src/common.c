@@ -47,6 +47,10 @@ BOOL window_moved_to_diff_monitor(WmParams *wm_params, HWND hwnd, RECT w_rect);
 void create_workspaces(WmParams *wm_params);
 int compare_monitors(const void *a, const void *b);
 void load_wm_config(WmParams *wm_params);
+size_t get_next_min_workspace_num(WmParams *wm_params, size_t monitor_num);
+void set_workspace_visbility_on_monitor(WmParams *wm_params,
+                                        size_t workspace_num,
+                                        HMONITOR hmonitor);
 
 BOOL init(WmParams *wm_params, BOOL reload) {
   if (!reload) {
@@ -59,7 +63,6 @@ BOOL init(WmParams *wm_params, BOOL reload) {
 
   wm_params->workspaces = malloc(sizeof(WorkspacesVector));
   INIT_VECTOR(wm_params->workspaces)
-  wm_params->active_workspace = 1;
 
   if (!init_com(wm_params)) {
     printf("COM initialization failed\n");
@@ -67,6 +70,10 @@ BOOL init(WmParams *wm_params, BOOL reload) {
   }
 
   EnumDisplayMonitors(NULL, NULL, enum_monitors_proc, (LPARAM)wm_params);
+  if (wm_params->monitors->size == 0) {
+    printf("No monitors found. Exiting...\n");
+    return FALSE;
+  }
   create_workspaces(wm_params);
 
   EnumWindows(enum_windows_proc, (LPARAM)wm_params);
@@ -91,11 +98,18 @@ void create_workspaces(WmParams *wm_params) {
         compare_monitors);
 
   for (size_t i = 0; i < wm_params->monitors->size; i++) {
-    Workspace *workspace =
-        get_or_create_workspace(wm_params, wm_params->workspaces->size + 1,
-                                wm_params->monitors->data[i]);
+    size_t workspace_num = 0;
+    if (!get_configured_monitor_workspace_num(wm_params->config, i,
+                                              &workspace_num)) {
+      workspace_num = get_next_min_workspace_num(wm_params, i);
+    }
+
+    Workspace *workspace = get_or_create_workspace(
+        wm_params, workspace_num, wm_params->monitors->data[i]);
     workspace->visible = TRUE;
   }
+
+  wm_params->active_workspace = wm_params->workspaces->data[0]->num;
 }
 
 BOOL CALLBACK enum_windows_proc(HWND hwnd, LPARAM l_param) {
@@ -124,10 +138,6 @@ BOOL CALLBACK enum_monitors_proc(HMONITOR hmonitor, HDC h_dev, LPRECT rect,
 
   WmParams *wm_params = (WmParams *)l_param;
   monitors_vec_add(wm_params->monitors, hmonitor);
-
-  // Workspace *workspace = get_or_create_workspace(
-  //     wm_params, wm_params->workspaces->size + 1, hmonitor);
-  // workspace->visible = TRUE;
 
   return TRUE;
 }
@@ -325,8 +335,17 @@ void move_active_window_to_workspace(WmParams *wm_params, size_t num) {
 
   Workspace *active_workspace = get_active_workspace(wm_params);
 
+  int monitor_num = NOT_FOUND;
+  BOOL bound_monitor_found = get_configured_monitor_by_workspace_num(
+      wm_params->config, num, &monitor_num);
+  HMONITOR monitor =
+      bound_monitor_found && wm_params->monitors->size > monitor_num
+          ? wm_params->monitors->data[monitor_num]
+          : active_workspace->monitor;
+
   Workspace *new_window_workspace =
-      get_or_create_workspace(wm_params, num, active_workspace->monitor);
+      get_or_create_workspace(wm_params, num, monitor);
+  set_workspace_visbility_on_monitor(wm_params, num, monitor);
 
   if (new_window_workspace->num == wm_params->active_workspace) {
     return;
@@ -603,8 +622,16 @@ Workspace *select_workspace(WmParams *wm_params, size_t num) {
 
   HMONITOR original_monitor = active_workspace->monitor;
 
-  Workspace *workspace =
-      get_or_create_workspace(wm_params, num, active_workspace->monitor);
+  int monitor_num = NOT_FOUND;
+  BOOL bound_monitor_found = get_configured_monitor_by_workspace_num(
+      wm_params->config, num, &monitor_num);
+  HMONITOR monitor =
+      bound_monitor_found && wm_params->monitors->size > monitor_num
+          ? wm_params->monitors->data[monitor_num]
+          : active_workspace->monitor;
+
+  Workspace *workspace = get_or_create_workspace(wm_params, num, monitor);
+  set_workspace_visbility_on_monitor(wm_params, num, monitor);
 
   set_prev_next_workspace_visibility(active_workspace, workspace);
 
@@ -1279,6 +1306,45 @@ int compare_monitors(const void *a, const void *b) {
   }
 
   return m1_info.rcWork.left - m2_info.rcWork.left;
+}
+
+size_t get_next_min_workspace_num(WmParams *wm_params, size_t monitor_num) {
+  size_t num = 1;
+
+  while (TRUE) {
+    for (size_t i = 0; i < wm_params->workspaces->size; i++) {
+      int bound_monitor = NOT_FOUND;
+
+      if (wm_params->workspaces->data[i]->num == num ||
+          get_configured_monitor_by_workspace_num(wm_params->config, num,
+                                                  &bound_monitor) &&
+              bound_monitor != monitor_num) {
+        num++;
+        break;
+      }
+
+      if (i == wm_params->workspaces->size - 1) {
+        return num;
+      }
+    }
+  }
+}
+
+void set_workspace_visbility_on_monitor(WmParams *wm_params,
+                                        size_t workspace_num,
+                                        HMONITOR hmonitor) {
+  for (size_t i = 0; i < wm_params->workspaces->size; i++) {
+    if (wm_params->workspaces->data[i]->monitor != hmonitor) {
+      continue;
+    }
+
+    if (wm_params->workspaces->data[i]->num == workspace_num) {
+      wm_params->workspaces->data[i]->visible = TRUE;
+      continue;
+    }
+
+    wm_params->workspaces->data[i]->visible = FALSE;
+  }
 }
 
 void print_last_error() {
