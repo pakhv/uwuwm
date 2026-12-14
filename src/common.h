@@ -31,7 +31,7 @@ Workspace *get_active_workspace(WmParams *wm_params);
 
 Workspace *select_workspace(WmParams *wm_params, size_t num);
 
-BOOL add_window(HWND hwnd, WindowsVector *windows, StrVector *ignored_windows);
+BOOL add_window(WmParams *wm_pararms, HWND hwnd);
 
 BOOL remove_window(HWND hwnd, WorkspacesVector *workspaces,
                    Window **removed_window);

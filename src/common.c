@@ -51,6 +51,8 @@ size_t get_next_min_workspace_num(WmParams *wm_params, size_t monitor_num);
 void set_workspace_visbility_on_monitor(WmParams *wm_params,
                                         size_t workspace_num,
                                         HMONITOR hmonitor);
+HMONITOR get_monitor_by_workspace_num(WmParams *wm_params,
+                                      size_t workspace_num);
 
 BOOL init(WmParams *wm_params, BOOL reload) {
   if (!reload) {
@@ -79,7 +81,7 @@ BOOL init(WmParams *wm_params, BOOL reload) {
   EnumWindows(enum_windows_proc, (LPARAM)wm_params);
 
   if (!reload) {
-    set_active_tracking(wm_params);
+    // set_active_tracking(wm_params);
   }
 
   return TRUE;
@@ -98,7 +100,7 @@ void create_workspaces(WmParams *wm_params) {
         compare_monitors);
 
   for (size_t i = 0; i < wm_params->monitors->size; i++) {
-    size_t workspace_num = 0;
+    int workspace_num = NOT_FOUND;
     if (!get_configured_monitor_workspace_num(wm_params->config, i,
                                               &workspace_num)) {
       workspace_num = get_next_min_workspace_num(wm_params, i);
@@ -121,7 +123,7 @@ BOOL CALLBACK enum_windows_proc(HWND hwnd, LPARAM l_param) {
     return FALSE;
   }
 
-  add_window(hwnd, active_workspace->windows, wm_params->config->ignored_apps);
+  add_window(wm_params, hwnd);
 
   return TRUE;
 }
@@ -334,14 +336,7 @@ void move_active_window_to_workspace(WmParams *wm_params, size_t num) {
   }
 
   Workspace *active_workspace = get_active_workspace(wm_params);
-
-  int monitor_num = NOT_FOUND;
-  BOOL bound_monitor_found = get_configured_monitor_by_workspace_num(
-      wm_params->config, num, &monitor_num);
-  HMONITOR monitor =
-      bound_monitor_found && wm_params->monitors->size > monitor_num
-          ? wm_params->monitors->data[monitor_num]
-          : active_workspace->monitor;
+  HMONITOR monitor = get_monitor_by_workspace_num(wm_params, num);
 
   Workspace *new_window_workspace =
       get_or_create_workspace(wm_params, num, monitor);
@@ -529,7 +524,7 @@ void highlight_window(HWND hwnd, BOOL is_active) {
 
 void restore_windows(WmParams *wm_params) {
   position_workspaces_windows(wm_params, WP_SHUTDOWN);
-  restore_active_tracking(wm_params);
+  // restore_active_tracking(wm_params);
 }
 
 BOOL map_to_window_coords(HWND hwnd, LPRECT t_rect) {
@@ -621,14 +616,7 @@ Workspace *select_workspace(WmParams *wm_params, size_t num) {
   }
 
   HMONITOR original_monitor = active_workspace->monitor;
-
-  int monitor_num = NOT_FOUND;
-  BOOL bound_monitor_found = get_configured_monitor_by_workspace_num(
-      wm_params->config, num, &monitor_num);
-  HMONITOR monitor =
-      bound_monitor_found && wm_params->monitors->size > monitor_num
-          ? wm_params->monitors->data[monitor_num]
-          : active_workspace->monitor;
+  HMONITOR monitor = get_monitor_by_workspace_num(wm_params, num);
 
   Workspace *workspace = get_or_create_workspace(wm_params, num, monitor);
   set_workspace_visbility_on_monitor(wm_params, num, monitor);
@@ -732,7 +720,7 @@ BOOL is_window_manageable(HWND hwnd) {
   return TRUE;
 }
 
-BOOL add_window(HWND hwnd, WindowsVector *windows, StrVector *ignored_windows) {
+BOOL add_window(WmParams *wm_params, HWND hwnd) {
   if (!is_window_manageable(hwnd)) {
     return FALSE;
   }
@@ -742,7 +730,8 @@ BOOL add_window(HWND hwnd, WindowsVector *windows, StrVector *ignored_windows) {
   window->process_name = malloc(sizeof(char) * MAX_EXE_NAME_LENGTH);
   get_process_name_by_window(hwnd, window->process_name);
 
-  if (is_window_ignored(ignored_windows, window->process_name)) {
+  if (is_window_ignored(wm_params->config->ignored_apps,
+                        window->process_name)) {
     free(window->process_name);
     free(window);
     return TRUE;
@@ -752,6 +741,20 @@ BOOL add_window(HWND hwnd, WindowsVector *windows, StrVector *ignored_windows) {
   window->user_sized = FALSE;
   window->minimized = FALSE;
   window->events_paused = FALSE;
+
+  WindowsVector *windows = NULL;
+
+  int workspace_num = NOT_FOUND;
+  if (get_configured__workspace_by_app_name(
+          wm_params->config, window->process_name, &workspace_num)) {
+    HMONITOR monitor = get_monitor_by_workspace_num(wm_params, workspace_num);
+    Workspace *workspace =
+        get_or_create_workspace(wm_params, workspace_num, monitor);
+    windows = workspace->windows;
+  } else {
+    Workspace *active_workspace = get_active_workspace(wm_params);
+    windows = active_workspace->windows;
+  }
 
   windows_vec_add(windows, window);
 
@@ -801,7 +804,7 @@ void set_active_workspace(HWND hwnd, WmParams *wm_params) {
     for (size_t j = 0; j < wm_params->workspaces->data[i]->windows->size; j++) {
       if (wm_params->workspaces->data[i]->windows->data[j]->handle == hwnd &&
           wm_params->workspaces->data[i]->num != wm_params->active_workspace) {
-        wm_params->active_workspace = wm_params->workspaces->data[i]->num;
+        select_workspace(wm_params, wm_params->workspaces->data[i]->num);
       }
     }
   }
@@ -814,7 +817,7 @@ void set_active_tracking(WmParams *wm_params) {
     return;
   }
 
-  if (!SystemParametersInfo(SPI_SETACTIVEWINDOWTRACKING, 0, (void *)TRUE,
+  if (!SystemParametersInfo(SPI_SETACTIVEWINDOWTRACKING, 0, (void *)FALSE,
                             SPIF_UPDATEINIFILE | SPIF_SENDCHANGE)) {
     print_last_error();
     return;
@@ -826,7 +829,7 @@ void set_active_tracking(WmParams *wm_params) {
     return;
   }
 
-  if (!SystemParametersInfo(SPI_SETACTIVEWNDTRKZORDER, 0, (void *)TRUE,
+  if (!SystemParametersInfo(SPI_SETACTIVEWNDTRKZORDER, 0, (void *)FALSE,
                             SPIF_UPDATEINIFILE | SPIF_SENDCHANGE)) {
     print_last_error();
     return;
@@ -1345,6 +1348,19 @@ void set_workspace_visbility_on_monitor(WmParams *wm_params,
 
     wm_params->workspaces->data[i]->visible = FALSE;
   }
+}
+
+HMONITOR get_monitor_by_workspace_num(WmParams *wm_params,
+                                      size_t workspace_num) {
+  Workspace *active_workspace = get_active_workspace(wm_params);
+
+  int monitor_num = NOT_FOUND;
+
+  BOOL bound_monitor_found = get_configured_monitor_by_workspace_num(
+      wm_params->config, workspace_num, &monitor_num);
+  return bound_monitor_found && wm_params->monitors->size > monitor_num
+             ? wm_params->monitors->data[monitor_num]
+             : active_workspace->monitor;
 }
 
 void print_last_error() {

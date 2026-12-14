@@ -34,7 +34,9 @@ void load_config(Config *config) {
 }
 
 BOOL get_configured_monitor_workspace_num(Config *config, size_t monitor_num,
-                                          size_t *workspace_num) {
+                                          int *workspace_num) {
+  *workspace_num = NOT_FOUND;
+
   for (size_t i = 0; i < config->workspaces->size; i++) {
     if (config->workspaces->data[i]->bind_to_monitor == monitor_num) {
       *workspace_num = config->workspaces->data[i]->number;
@@ -55,6 +57,21 @@ BOOL get_configured_monitor_by_workspace_num(Config *config,
         config->workspaces->data[i]->bind_to_monitor != NOT_BOUND) {
       *monitor_num = config->workspaces->data[i]->bind_to_monitor;
       return TRUE;
+    }
+  }
+
+  return FALSE;
+}
+
+BOOL get_configured__workspace_by_app_name(Config *config, char *app_name,
+                                           int *workspace_num) {
+  for (size_t i = 0; i < config->workspaces->size; i++) {
+    for (size_t j = 0; j < config->workspaces->data[i]->bind_apps->size; j++) {
+      if (strcmp(config->workspaces->data[i]->bind_apps->data[j], app_name) ==
+          0) {
+        *workspace_num = config->workspaces->data[i]->number;
+        return TRUE;
+      }
     }
   }
 

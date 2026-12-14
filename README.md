@@ -5,7 +5,7 @@
     - [x] ignored executables
     - [x] read on reload
     - [x] bind workspaces to monitors
-    - [ ] bind apps to workspaces
+    - [x] bind apps to workspaces
     - [ ] persist workspace
   - fix logging
     - more consistency and structure
