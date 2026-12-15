@@ -6,6 +6,8 @@
     - [x] read on reload
     - [x] bind workspaces to monitors
     - [x] bind apps to workspaces
+  - [ ] bring a window to forground after switching workspaces
+    - use debounce so that it doesn't slow down switching
   - [ ] consistent functions args order
   - fix logging
     - more consistency and structure
