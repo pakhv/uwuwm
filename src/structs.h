@@ -117,7 +117,6 @@ typedef struct {
   size_t number;
   int bind_to_monitor;
   StrVector *bind_apps;
-  BOOL persist;
 } WorkspaceConfig;
 
 typedef struct {

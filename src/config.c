@@ -97,7 +97,6 @@ void parse_workspaces(Config *config, toml_datum_t *workspaces_t) {
     WorkspaceConfig *workspace_config = malloc(sizeof(WorkspaceConfig));
     workspace_config->number = number_t.u.int64;
     workspace_config->bind_to_monitor = NOT_BOUND;
-    workspace_config->persist = FALSE;
     workspace_config->bind_apps = malloc(sizeof(StrVector));
     INIT_VECTOR(workspace_config->bind_apps)
 
@@ -105,13 +104,6 @@ void parse_workspaces(Config *config, toml_datum_t *workspaces_t) {
 
     if (bind_to_monitor_t.type == TOML_INT64) {
       workspace_config->bind_to_monitor = bind_to_monitor_t.u.int64;
-    }
-
-    toml_datum_t persist_t = toml_get(workspace_t, "persist");
-
-    if (persist_t.type == TOML_BOOLEAN &&
-        workspace_config->bind_to_monitor != NOT_BOUND) {
-      workspace_config->persist = persist_t.u.boolean;
     }
 
     toml_datum_t bind_apps_t = toml_get(workspace_t, "bind_apps");

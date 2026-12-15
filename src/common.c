@@ -46,6 +46,7 @@ BOOL move_to_next_workspace(WmParams *wm_params, Workspace *active_workspace,
 BOOL window_moved_to_diff_monitor(WmParams *wm_params, HWND hwnd, RECT w_rect);
 void create_workspaces(WmParams *wm_params);
 int compare_monitors(const void *a, const void *b);
+int compare_workspaces(const void *a, const void *b);
 void load_wm_config(WmParams *wm_params);
 size_t get_next_min_workspace_num(WmParams *wm_params, size_t monitor_num);
 void set_workspace_visbility_on_monitor(WmParams *wm_params,
@@ -653,11 +654,24 @@ Workspace *get_or_create_workspace(WmParams *wm_params, size_t num,
   new_workspace->windows = malloc(sizeof(WindowsVector));
   INIT_VECTOR(new_workspace->windows);
 
+  qsort(wm_params->workspaces->data, wm_params->workspaces->size,
+        sizeof(Workspace *), compare_workspaces);
+
   return new_workspace;
 }
 
 void select_existing_workspace(Workspace *workspace, WmParams *wm_params,
                                HMONITOR hmonitor) {
+  int monitor_num = NOT_FOUND;
+
+  if (get_configured_monitor_by_workspace_num(wm_params->config, workspace->num,
+                                              &monitor_num) &&
+      monitor_num < wm_params->monitors->size) {
+    // no need to change workspace monitor since it's been bound in a user
+    // config
+    return;
+  }
+
   // selected workspace belongs the same monitor as prev workspace
   if (workspace->monitor == hmonitor) {
     return;
@@ -1309,6 +1323,21 @@ int compare_monitors(const void *a, const void *b) {
   }
 
   return m1_info.rcWork.left - m2_info.rcWork.left;
+}
+
+int compare_workspaces(const void *a, const void *b) {
+  const Workspace *w1 = *(const Workspace **)a;
+  const Workspace *w2 = *(const Workspace **)b;
+
+  if (w1->num > w2->num) {
+    return 1;
+  }
+
+  if (w1->num < w2->num) {
+    return -1;
+  }
+
+  return 0;
 }
 
 size_t get_next_min_workspace_num(WmParams *wm_params, size_t monitor_num) {

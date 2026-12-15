@@ -6,7 +6,7 @@
     - [x] read on reload
     - [x] bind workspaces to monitors
     - [x] bind apps to workspaces
-    - [ ] persist workspace
+  - [ ] consistent functions args order
   - fix logging
     - more consistency and structure
     - use constants

@@ -135,7 +135,6 @@ void cleanup_config(Config *config) {
 
     workspaces->data[i]->bind_to_monitor = NOT_BOUND;
     workspaces->data[i]->number = 0;
-    workspaces->data[i]->persist = FALSE;
 
     free(workspaces->data[i]);
   }
