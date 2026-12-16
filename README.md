@@ -1,16 +1,9 @@
 # uwuwm
 
 # TODO
-  - configuration file
-    - [x] ignored executables
-    - [x] read on reload
-    - [x] bind workspaces to monitors
-    - [x] bind apps to workspaces
-    - [ ] point to default config location
-  - [ ] bring a window to forground after switching workspaces
-    - use debounce so that it doesn't slow down switching
+  - [ ] fix window selection on minimize
   - [ ] consistent functions args order
-  - fix logging
+  - [ ] fix logging
     - more consistency and structure
     - use constants
   - (?) funny blink when minimizing an app using its icon (sometimes?) 

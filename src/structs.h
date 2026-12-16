@@ -67,7 +67,7 @@
 #define NOT_FOUND -1
 
 #define WM_SET_FORGROUND_WINDOW (WM_USER + 0)
-#define SET_FORGROUND_WINDOW_DEBOUCE 100
+#define SET_FORGROUND_WINDOW_DEBOUCE 50
 
 #define INIT_VECTOR(p)                                                         \
   do {                                                                         \

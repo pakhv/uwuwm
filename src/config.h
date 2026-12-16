@@ -3,6 +3,8 @@
 #ifndef CONFIG_H
 #define CONFIG_H
 
+#define USER_PROFILE "USERPROFILE"
+
 void load_config(Config *config);
 BOOL get_configured_monitor_workspace_num(Config *config, size_t monitor_num,
                                           int *workspace_num);

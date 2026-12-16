@@ -11,9 +11,16 @@ void load_config(Config *config) {
   config->ignored_apps = malloc(sizeof(StrVector));
   INIT_VECTOR(config->ignored_apps)
 
-  // TODO: config path
-  toml_result_t config_t =
-      toml_parse_file_ex("C:\\Users\\vboxuser\\projects\\uwuwm\\config.toml");
+  const char *home = getenv(USER_PROFILE);
+  if (home == NULL) {
+    printf("Could not find USERPROFILE\n");
+    return;
+  }
+
+  char config_path[512];
+  snprintf(config_path, sizeof(config_path), "%s\\.uwuwm.toml", home);
+
+  toml_result_t config_t = toml_parse_file_ex(config_path);
   if (!config_t.ok) {
     printf("Error parsing config: %s\n", config_t.errmsg);
     return;

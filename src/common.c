@@ -1349,6 +1349,10 @@ size_t get_next_min_workspace_num(WmParams *wm_params, size_t monitor_num) {
   size_t num = 1;
 
   while (TRUE) {
+    if (wm_params->workspaces->size == 0) {
+      return num;
+    }
+
     for (size_t i = 0; i < wm_params->workspaces->size; i++) {
       int bound_monitor = NOT_FOUND;
 
