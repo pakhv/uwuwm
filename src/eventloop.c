@@ -213,6 +213,7 @@ void handle_key_presses(WPARAM w_param, WmParams *wm_params) {
   case MOD_ALT_8:
   case MOD_ALT_9:
     select_workspace(wm_params, w_param);
+    PostMessage(g_hidden_wnd, WM_SET_FORGROUND_WINDOW, 0, 0);
     break;
   case MOD_ALT_SHIFT_1:
   case MOD_ALT_SHIFT_2:
@@ -302,14 +303,23 @@ LRESULT CALLBACK hidden_window_proc(HWND hwnd, UINT msg, WPARAM w_param,
                DISPLAY_SETTINGS_CHANGED_DEBOUCE, NULL);
     }
     return 0;
+  case WM_SET_FORGROUND_WINDOW:
+    SetTimer(hwnd, WM_SET_FORGROUND_WINDOW, SET_FORGROUND_WINDOW_DEBOUCE, NULL);
+    return 0;
   case WM_TIMER:
+    EnterCriticalSection(&g_lock);
+
+    if (w_param == WM_SET_FORGROUND_WINDOW) {
+      KillTimer(hwnd, WM_SET_FORGROUND_WINDOW);
+      activate_workspace_window(g_wm_params);
+    }
+
     if (w_param == DISPLAY_SETTINGS_CHANGED_ID) {
       KillTimer(hwnd, DISPLAY_SETTINGS_CHANGED_ID);
-
-      EnterCriticalSection(&g_lock);
       reload_wm(g_wm_params);
-      LeaveCriticalSection(&g_lock);
     }
+
+    LeaveCriticalSection(&g_lock);
     return 0;
   case WM_CLOSE:
     PostQuitMessage(0);

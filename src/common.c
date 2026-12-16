@@ -816,10 +816,15 @@ BOOL remove_window_with_cleanup(HWND hwnd, WorkspacesVector *workspaces) {
 void set_active_workspace(HWND hwnd, WmParams *wm_params) {
   for (size_t i = 0; i < wm_params->workspaces->size; i++) {
     for (size_t j = 0; j < wm_params->workspaces->data[i]->windows->size; j++) {
-      if (wm_params->workspaces->data[i]->windows->data[j]->handle == hwnd &&
-          wm_params->workspaces->data[i]->num != wm_params->active_workspace) {
+      if (wm_params->workspaces->data[i]->windows->data[j]->handle != hwnd) {
+        continue;
+      }
+
+      if (wm_params->workspaces->data[i]->num != wm_params->active_workspace) {
         select_workspace(wm_params, wm_params->workspaces->data[i]->num);
       }
+
+      return;
     }
   }
 }
@@ -1390,6 +1395,16 @@ HMONITOR get_monitor_by_workspace_num(WmParams *wm_params,
   return bound_monitor_found && wm_params->monitors->size > monitor_num
              ? wm_params->monitors->data[monitor_num]
              : active_workspace->monitor;
+}
+
+void activate_workspace_window(WmParams *wm_params) {
+  Workspace *active_workspace = get_active_workspace(wm_params);
+
+  if (active_workspace->windows->size == 0) {
+    return;
+  }
+
+  SetForegroundWindow(active_workspace->windows->data[0]->handle);
 }
 
 void print_last_error() {
