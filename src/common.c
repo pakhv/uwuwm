@@ -290,11 +290,18 @@ BOOL position_windows(HDWP hdwp, ITaskbarList *taskbar, WindowsVector *windows,
   HWND f_hwnd = GetForegroundWindow();
 
   for (size_t i = 0; i < windows->size; i++) {
-    if (windows->data[i]->minimized) {
+    Window *window = windows->data[i];
+
+    if (visible) {
+      taskbar->lpVtbl->AddTab(taskbar, window->handle);
+    } else {
+      taskbar->lpVtbl->DeleteTab(taskbar, window->handle);
+    }
+
+    if (window->minimized) {
       continue;
     }
 
-    Window *window = windows->data[i];
     RECT w_rect = window->w_rect;
 
     highlight_window(window->handle, !shutdown && window->handle == f_hwnd);
@@ -318,12 +325,6 @@ BOOL position_windows(HDWP hdwp, ITaskbarList *taskbar, WindowsVector *windows,
     if (def_hdpw == NULL) {
       print_last_error();
       return FALSE;
-    }
-
-    if (visible) {
-      taskbar->lpVtbl->AddTab(taskbar, window->handle);
-    } else {
-      taskbar->lpVtbl->DeleteTab(taskbar, window->handle);
     }
   }
 
@@ -414,8 +415,6 @@ void minimize_restore(WmParams *wm_params) {
   ShowWindow(hwnd, command);
 
   calculate_and_position_visible_workspaces(wm_params);
-
-  focus_window_if_none_focused(wm_params, hwnd);
 }
 
 void swap_windows(WmParams *wm_params, DWORD direction) {
@@ -878,8 +877,8 @@ void log_state(WmParams *wm_params) {
   for (size_t i = 0; i < wm_params->workspaces->size; i++) {
     Workspace *workspace = wm_params->workspaces->data[i];
 
-    printf("Workspace %zu (Monitor: %p):\n", workspace->num,
-           workspace->monitor);
+    printf("Workspace: %zu; Visible: %d; Monitor: %p:\n", workspace->num,
+           workspace->visible, workspace->monitor);
     for (size_t j = 0; j < workspace->windows->size; j++) {
       if (workspace->windows->data[j] == NULL) {
         continue;
@@ -1174,7 +1173,7 @@ void focus_window_if_none_focused(WmParams *wm_params, HWND last_focused_hwnd) {
   }
 
   for (size_t i = 0; i < active_workspace->windows->size; i++) {
-    if (!active_workspace->windows->data[i]->minimized ||
+    if (!active_workspace->windows->data[i]->minimized &&
         !active_workspace->windows->data[i]->events_paused) {
       return;
     }

@@ -1,8 +1,9 @@
 #include "common.h"
 
 static HWND g_hidden_wnd = NULL;
-WmParams *g_wm_params = NULL;
-CRITICAL_SECTION g_lock;
+static WmParams *g_wm_params = NULL;
+static BOOL g_suppress_workspace_switch = FALSE;
+static CRITICAL_SECTION g_lock;
 
 VOID handle_win_events(HWINEVENTHOOK hook, DWORD event, HWND hwnd, LONG o_id,
                        LONG c_id, DWORD t_id, DWORD time);
@@ -141,6 +142,9 @@ VOID handle_win_events(HWINEVENTHOOK hook, DWORD event, HWND hwnd, LONG o_id,
 
   // window opened
   if (event == EVENT_OBJECT_SHOW || event == EVENT_OBJECT_UNCLOAKED) {
+    g_suppress_workspace_switch = TRUE;
+    PostMessage(g_hidden_wnd, WM_SUPPRESS_WORKSPACE_SWITCH, 0, 0);
+
     if (is_window_tracked(hwnd, g_wm_params)) {
       goto Release;
     }
@@ -178,7 +182,7 @@ VOID handle_win_events(HWINEVENTHOOK hook, DWORD event, HWND hwnd, LONG o_id,
   // focused window changed
   // TODO: if there are noticeable perf issues when highlighting
   // then add dedicated function
-  if (event == EVENT_SYSTEM_FOREGROUND) {
+  if (event == EVENT_SYSTEM_FOREGROUND && !g_suppress_workspace_switch) {
     set_active_workspace(hwnd, g_wm_params);
   }
 
@@ -186,8 +190,12 @@ VOID handle_win_events(HWINEVENTHOOK hook, DWORD event, HWND hwnd, LONG o_id,
 
   // focus a window after minimizing or closing a window
   // if all active workspace windows are minimized
-  if (event == EVENT_SYSTEM_MINIMIZESTART || event == EVENT_OBJECT_DESTROY ||
-      event == EVENT_OBJECT_CLOAKED) {
+  if ((event == EVENT_SYSTEM_MINIMIZESTART || event == EVENT_OBJECT_DESTROY ||
+       event == EVENT_OBJECT_CLOAKED) &&
+      !g_suppress_workspace_switch) {
+    g_suppress_workspace_switch = TRUE;
+    PostMessage(g_hidden_wnd, WM_SUPPRESS_WORKSPACE_SWITCH, 0, 0);
+
     focus_window_if_none_focused(g_wm_params, hwnd);
   }
 
@@ -227,6 +235,9 @@ void handle_key_presses(WPARAM w_param, WmParams *wm_params) {
     move_active_window_to_workspace(wm_params, w_param - MOD_ALT_SHIFT_DELTA);
     break;
   case MOD_ALT_SHIFT_Q:
+    g_suppress_workspace_switch = TRUE;
+    PostMessage(g_hidden_wnd, WM_SUPPRESS_WORKSPACE_SWITCH, 0, 0);
+
     close_window(wm_params);
     break;
   case MOD_ALT_P:
@@ -244,6 +255,9 @@ void handle_key_presses(WPARAM w_param, WmParams *wm_params) {
     move_focus(wm_params, w_param);
     break;
   case MOD_ALT_M:
+    g_suppress_workspace_switch = TRUE;
+    PostMessage(g_hidden_wnd, WM_SUPPRESS_WORKSPACE_SWITCH, 0, 0);
+
     minimize_restore(wm_params);
     break;
   case MOD_ALT_SHIFT_R:
@@ -306,6 +320,10 @@ LRESULT CALLBACK hidden_window_proc(HWND hwnd, UINT msg, WPARAM w_param,
   case WM_SET_FORGROUND_WINDOW:
     SetTimer(hwnd, WM_SET_FORGROUND_WINDOW, SET_FORGROUND_WINDOW_DEBOUCE, NULL);
     return 0;
+  case WM_SUPPRESS_WORKSPACE_SWITCH:
+    SetTimer(hwnd, WM_SUPPRESS_WORKSPACE_SWITCH,
+             SUPPRESS_WORKSPACE_SWITCH_DEBOUCE, NULL);
+    return 0;
   case WM_TIMER:
     EnterCriticalSection(&g_lock);
 
@@ -317,6 +335,11 @@ LRESULT CALLBACK hidden_window_proc(HWND hwnd, UINT msg, WPARAM w_param,
     if (w_param == DISPLAY_SETTINGS_CHANGED_ID) {
       KillTimer(hwnd, DISPLAY_SETTINGS_CHANGED_ID);
       reload_wm(g_wm_params);
+    }
+
+    if (w_param == WM_SUPPRESS_WORKSPACE_SWITCH) {
+      KillTimer(hwnd, WM_SUPPRESS_WORKSPACE_SWITCH);
+      g_suppress_workspace_switch = FALSE;
     }
 
     LeaveCriticalSection(&g_lock);

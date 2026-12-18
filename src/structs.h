@@ -69,6 +69,9 @@
 #define WM_SET_FORGROUND_WINDOW (WM_USER + 0)
 #define SET_FORGROUND_WINDOW_DEBOUCE 50
 
+#define WM_SUPPRESS_WORKSPACE_SWITCH (WM_USER + 1)
+#define SUPPRESS_WORKSPACE_SWITCH_DEBOUCE 150
+
 #define INIT_VECTOR(p)                                                         \
   do {                                                                         \
     p->size = 0;                                                               \
